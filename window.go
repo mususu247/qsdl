@@ -1,13 +1,17 @@
 package qsdl
 
 import (
+	"fmt"
+
 	"github.com/Zyko0/go-sdl3/sdl"
 )
 
 // QWindow はトップレベルウィンドウを再現します
 type QWindow struct {
 	title         string
+	x, y          int32
 	width, height int32
+	geometrySet   bool
 	visible       bool
 	sdlWindow     *sdl.Window
 	sdlRenderer   *sdl.Renderer
@@ -27,6 +31,28 @@ func NewQWindow(title string, width, height int32) *QWindow {
 		width:  width,
 		height: height,
 	}
+}
+
+// SetGeometry はウィンドウの位置とサイズを設定します。
+func (w *QWindow) SetGeometry(x, y, width, height int32) error {
+	if width <= 0 || height <= 0 {
+		return fmt.Errorf("window width and height must be positive")
+	}
+
+	if w.sdlWindow != nil {
+		if err := w.sdlWindow.SetPosition(x, y); err != nil {
+			return fmt.Errorf("set window position: %w", err)
+		}
+		if err := w.sdlWindow.SetSize(width, height); err != nil {
+			return fmt.Errorf("set window size: %w", err)
+		}
+	}
+
+	w.x, w.y = x, y
+	w.width, w.height = width, height
+	w.geometrySet = true
+	w.updateLayout()
+	return nil
 }
 
 func (w *QWindow) SetCentralWidget(widget QWidget) {
@@ -54,6 +80,12 @@ func (w *QWindow) Show() error {
 		}
 		w.sdlWindow = win
 		w.sdlRenderer = ren
+		if w.geometrySet {
+			if err := w.sdlWindow.SetPosition(w.x, w.y); err != nil {
+				w.destroy()
+				return fmt.Errorf("set window position: %w", err)
+			}
+		}
 
 		if app := QApp(); app != nil {
 			app.registerWindow(w)
@@ -128,7 +160,17 @@ func (w *QWindow) updateLayout() {
 }
 
 func (w *QWindow) HandleEvent(event *sdl.Event) bool {
-	if w.menuBar != nil && w.menuBar.HandleEvent(event) {
+	windowBounds := QRect{W: float32(w.width), H: float32(w.height)}
+	if w.menuBar != nil {
+		w.menuBar.windowBounds = windowBounds
+		if w.menuBar.HandleEvent(event) {
+			return true
+		}
+		if event.Type == sdl.EVENT_KEY_DOWN && w.menuBar.HandleShortcut(event.KeyboardEvent()) {
+			return true
+		}
+	}
+	if handlePopupEvents(w.centralWidget, event, windowBounds) {
 		return true
 	}
 	if w.centralWidget != nil && w.centralWidget.HandleEvent(event) {
@@ -158,11 +200,45 @@ func (w *QWindow) renderFrame() {
 	if w.statusBar != nil {
 		w.statusBar.Draw(w.sdlRenderer)
 	}
+	drawWidgetPopups(w.centralWidget, w.sdlRenderer, QRect{W: float32(w.width), H: float32(w.height)})
 	if w.menuBar != nil {
 		w.menuBar.DrawPopup(w.sdlRenderer)
 	}
 
 	w.sdlRenderer.Present()
+}
+
+type popupWidget interface {
+	handlePopupEvent(event *sdl.Event, windowBounds QRect) bool
+	drawPopup(renderer *sdl.Renderer, windowBounds QRect)
+}
+
+func handlePopupEvents(widget QWidget, event *sdl.Event, windowBounds QRect) bool {
+	if widget == nil {
+		return false
+	}
+	children := widget.Children()
+	for i := len(children) - 1; i >= 0; i-- {
+		if handlePopupEvents(children[i], event, windowBounds) {
+			return true
+		}
+	}
+	if popup, ok := widget.(popupWidget); ok {
+		return popup.handlePopupEvent(event, windowBounds)
+	}
+	return false
+}
+
+func drawWidgetPopups(widget QWidget, renderer *sdl.Renderer, windowBounds QRect) {
+	if widget == nil {
+		return
+	}
+	for _, child := range widget.Children() {
+		drawWidgetPopups(child, renderer, windowBounds)
+	}
+	if popup, ok := widget.(popupWidget); ok {
+		popup.drawPopup(renderer, windowBounds)
+	}
 }
 
 // StartTextInput はこのウィンドウでのテキスト入力（IME含む）を有効化します

@@ -1,0 +1,216 @@
+package qsdl
+
+import "github.com/Zyko0/go-sdl3/sdl"
+
+// QCheckBox はチェック状態を切り替えるウィジェットです。
+type QCheckBox struct {
+	QBaseWidget
+	Text    string
+	Checked bool
+	Enabled bool
+
+	hovered bool
+	pressed bool
+	focused bool
+
+	Toggled QSignal[bool]
+	Clicked QSignal[bool]
+}
+
+func NewQCheckBox(text string) *QCheckBox {
+	return &QCheckBox{
+		Text:    text,
+		Enabled: true,
+	}
+}
+
+func (b *QCheckBox) SetText(text string) {
+	b.Text = text
+}
+
+func (b *QCheckBox) SetEnabled(enabled bool) {
+	b.Enabled = enabled
+	if !enabled {
+		b.hovered = false
+		b.pressed = false
+		b.focused = false
+	}
+}
+
+func (b *QCheckBox) SetChecked(checked bool) {
+	if b.Checked == checked {
+		return
+	}
+	b.Checked = checked
+	b.Toggled.Emit(checked)
+}
+
+func (b *QCheckBox) toggle() {
+	b.SetChecked(!b.Checked)
+	b.Clicked.Emit(b.Checked)
+}
+
+func (b *QCheckBox) HandleEvent(event *sdl.Event) bool {
+	if !b.Enabled {
+		return false
+	}
+
+	bounds := b.GetBounds()
+	switch event.Type {
+	case sdl.EVENT_MOUSE_MOTION:
+		me := event.MouseMotionEvent()
+		b.hovered = bounds.Contains(me.X, me.Y)
+		return false
+
+	case sdl.EVENT_MOUSE_BUTTON_DOWN:
+		be := event.MouseButtonEvent()
+		if be.Button == uint8(sdl.BUTTON_LEFT) {
+			if bounds.Contains(be.X, be.Y) {
+				b.focused = true
+				b.pressed = true
+				return true
+			}
+			b.focused = false
+		}
+
+	case sdl.EVENT_MOUSE_BUTTON_UP:
+		be := event.MouseButtonEvent()
+		if be.Button == uint8(sdl.BUTTON_LEFT) && b.pressed {
+			b.pressed = false
+			if bounds.Contains(be.X, be.Y) {
+				b.toggle()
+			}
+			return true
+		}
+
+	case sdl.EVENT_KEY_DOWN:
+		if b.focused && event.KeyboardEvent().Key == sdl.K_SPACE {
+			b.toggle()
+			return true
+		}
+	}
+	return false
+}
+
+func (b *QCheckBox) Draw(renderer *sdl.Renderer) {
+	bounds := b.GetBounds()
+	if bounds.W <= 0 || bounds.H <= 0 {
+		return
+	}
+
+	palette := currentPalette()
+	if b.hasBackgroundColor {
+		color := b.backgroundColor
+		renderer.SetDrawColor(color.R, color.G, color.B, color.A)
+		renderer.RenderFillRect(&sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H})
+	}
+
+	// 1. ボックスのサイズと座標（18x18px 基準）
+	boxSize := min(float32(18), max(bounds.H-4, 0), max(bounds.W-4, 0))
+	if boxSize <= 0 {
+		return
+	}
+	boxX := bounds.X + 4
+	boxY := bounds.Y + (bounds.H-boxSize)/2
+	boxRect := sdl.FRect{X: boxX, Y: boxY, W: boxSize, H: boxSize}
+
+	// 2. ホバー・フォーカス時の外側リングハイライト
+	if b.Enabled && (b.hovered || b.focused) {
+		prevMode, _ := renderer.DrawBlendMode()
+		renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
+		ringColor := palette.accent
+		ringColor.A = 55
+		ringRect := sdl.FRect{X: boxX - 3, Y: boxY - 3, W: boxSize + 6, H: boxSize + 6}
+		drawSoftRoundedRect(renderer, ringRect, ringColor, palette.accent)
+		renderer.SetDrawBlendMode(prevMode)
+	}
+
+	// 3. ボックス本体と枠線の配色
+	boxColor := palette.surface
+	borderColor := palette.buttonBorder
+	if !b.Enabled {
+		boxColor = palette.disabledSurface
+		borderColor = palette.border
+	} else if b.Checked {
+		boxColor = palette.accent
+		borderColor = palette.accent
+		if b.pressed {
+			boxColor = palette.imeText
+			borderColor = palette.imeText
+		}
+	} else if b.pressed {
+		boxColor = palette.buttonPressed
+		borderColor = palette.accent
+	} else if b.hovered {
+		boxColor = palette.buttonHover
+		borderColor = palette.accent
+	}
+
+	// 角丸風ボックス描画
+	drawSoftRoundedRect(renderer, boxRect, boxColor, borderColor)
+
+	// 未チェック時は内側にわずかな立体ハイライトを追加
+	if b.Enabled && !b.Checked && !b.pressed && boxSize >= 10 {
+		hl := palette.buttonHighlight
+		renderer.SetDrawColor(hl.R, hl.G, hl.B, hl.A)
+		renderer.RenderLine(boxX+2, boxY+1, boxX+boxSize-3, boxY+1)
+	}
+
+	// 4. チェックマーク（太線・高コントラスト）
+	if b.Checked {
+		checkColor := sdl.Color{R: 255, G: 255, B: 255, A: 255}
+		if !b.Enabled {
+			checkColor = palette.disabledText
+		}
+		renderer.SetDrawColor(checkColor.R, checkColor.G, checkColor.B, checkColor.A)
+
+		s := boxSize / 18.0
+		x1, y1 := boxX+4.0*s, boxY+9.2*s
+		x2, y2 := boxX+7.5*s, boxY+12.8*s
+		x3, y3 := boxX+14.2*s, boxY+5.2*s
+
+		// 2px幅のチェックストローク
+		for offset := float32(-0.6); offset <= 0.6; offset += 0.6 {
+			renderer.RenderLine(x1, y1+offset, x2, y2+offset)
+			renderer.RenderLine(x2, y2+offset, x3, y3+offset)
+		}
+	}
+
+	// 5. ラベルテキスト描画
+	if b.Text == "" {
+		return
+	}
+	font := b.ResolveFont()
+	if font == nil {
+		return
+	}
+
+	textX := boxX + boxSize + 10
+	textW := bounds.X + bounds.W - textX - 4
+	if textW <= 0 {
+		return
+	}
+	displayText := ElideTextTTF(font, b.Text, textW)
+	_, textH := MeasureText(font, displayText)
+	textY := bounds.Y + (bounds.H-textH)/2
+
+	textColor := palette.text
+	if !b.Enabled {
+		textColor = palette.disabledText
+	} else if b.hovered {
+		textColor = palette.text
+	}
+	if b.hasTextColor {
+		textColor = b.textColor
+	}
+
+	prevClip, _ := renderer.ClipRect()
+	renderer.SetClipRect(&sdl.Rect{
+		X: int32(textX),
+		Y: int32(bounds.Y),
+		W: int32(textW),
+		H: int32(bounds.H),
+	})
+	RenderText(renderer, font, displayText, textX, textY, textColor)
+	restoreClip(renderer, prevClip)
+}

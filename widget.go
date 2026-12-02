@@ -32,6 +32,7 @@ type QBaseWidget struct {
 	hasBackgroundColor bool
 	textColor          sdl.Color
 	hasTextColor       bool
+	contextMenu        *QMenu
 }
 
 func (b *QBaseWidget) GetBounds() QRect    { return b.bounds }
@@ -99,4 +100,51 @@ func (b *QBaseWidget) HandleEvent(event *sdl.Event) bool {
 		}
 	}
 	return false
+}
+
+// SetContextMenu は右クリック時に開くコンテキストメニューを設定します。
+func (b *QBaseWidget) SetContextMenu(menu *QMenu) {
+	b.contextMenu = menu
+}
+
+func (b *QBaseWidget) ContextMenu() *QMenu {
+	return b.contextMenu
+}
+
+// popupWidget インターフェースを QBaseWidget で実装（QWindow のポップアップループで自動処理される）
+func (b *QBaseWidget) handlePopupEvent(event *sdl.Event, windowBounds QRect) bool {
+	if b.contextMenu != nil && b.contextMenu.visible {
+		switch event.Type {
+		case sdl.EVENT_MOUSE_BUTTON_DOWN:
+			be := event.MouseButtonEvent()
+			if !b.contextMenu.containsRecursive(be.X, be.Y) {
+				b.contextMenu.closeAll()
+				return be.Button == uint8(sdl.BUTTON_LEFT)
+			}
+			return b.contextMenu.HandleEvent(event)
+		case sdl.EVENT_KEY_DOWN:
+			if event.KeyboardEvent().Key == sdl.K_ESCAPE {
+				b.contextMenu.closeAll()
+				return true
+			}
+			return b.contextMenu.HandleEvent(event)
+		default:
+			return b.contextMenu.HandleEvent(event)
+		}
+	}
+
+	if b.contextMenu != nil && event.Type == sdl.EVENT_MOUSE_BUTTON_DOWN {
+		be := event.MouseButtonEvent()
+		if be.Button == uint8(sdl.BUTTON_RIGHT) && b.GetBounds().Contains(be.X, be.Y) {
+			b.contextMenu.PopupAt(be.X, be.Y, windowBounds)
+			return true
+		}
+	}
+	return false
+}
+
+func (b *QBaseWidget) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
+	if b.contextMenu != nil && b.contextMenu.visible {
+		b.contextMenu.Draw(renderer)
+	}
 }

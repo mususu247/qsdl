@@ -40,10 +40,11 @@ type QApplication struct {
 	AboutToQuit      QSignal[struct{}]
 	DarkModeChanged  QSignal[bool]
 
-	sdlCloser   interface{ Unload() }
-	ttfCloser   interface{ Unload() }
-	fontMgr     *fontManager
-	eventFilter sdl.EventFilter
+	sdlCloser       interface{ Unload() }
+	ttfCloser       interface{ Unload() }
+	fontMgr         *fontManager
+	eventFilter     sdl.EventFilter
+	platformCleanup func()
 }
 
 var qAppInstance *QApplication
@@ -95,6 +96,17 @@ func NewQApplication(args []string) *QApplication {
 		ttfCloser:              ttfCloser,
 		fontMgr:                fm,
 	}
+
+	cleanup, err := installPlatformShutdownHook(app)
+	if err != nil {
+		fm.closeAll()
+		ttf.Quit()
+		ttfCloser.Unload()
+		sdl.Quit()
+		sdlCloser.Unload()
+		panic(fmt.Sprintf("Failed to install platform shutdown hook: %v", err))
+	}
+	app.platformCleanup = cleanup
 	qAppInstance = app
 
 	// リサイズドラッグ中のリアルタイム再描画用フィルター
@@ -195,6 +207,9 @@ func (a *QApplication) Exec() int {
 	a.running = true
 
 	defer func() {
+		if a.platformCleanup != nil {
+			a.platformCleanup()
+		}
 		a.AboutToQuit.Emit(struct{}{})
 		sdl.RemoveEventWatch(a.eventFilter)
 		for _, w := range a.windows {
@@ -291,4 +306,20 @@ func (a *QApplication) processEvent(event *sdl.Event) {
 			w.HandleEvent(event)
 		}
 	}
+}
+
+// SetFontFile はアプリケーション全体で使用するフォントファイル（.ttf / .ttc）を変更します
+func (a *QApplication) SetFontFile(fontPath string) error {
+	if a.fontMgr == nil {
+		return fmt.Errorf("font manager is not initialized")
+	}
+	return a.fontMgr.setFontPath(fontPath)
+}
+
+// FontFile は現在使用中のフォントファイルパスを返します
+func (a *QApplication) FontFile() string {
+	if a.fontMgr == nil {
+		return ""
+	}
+	return a.fontMgr.fontPath
 }

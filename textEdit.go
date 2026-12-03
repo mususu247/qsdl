@@ -838,25 +838,42 @@ func (te *QTextEdit) Draw(renderer *sdl.Renderer) {
 			continue
 		}
 
-		// 選択範囲の背景ハイライト
-		if hasSel && selE > line.startIdx && selS <= line.endIdx {
-			sCol := clampInt(selS-line.startIdx, 0, len([]rune(line.text)))
-			eCol := clampInt(selE-line.startIdx, 0, len([]rune(line.text)))
+		// 選択範囲がある行の描画（選択部分だけ青背景＋反転文字色）
+		if hasSel && selE > line.startIdx && selS <= line.endIdx && te.editingText == "" {
 			lineRunes := []rune(line.text)
-			sW, _ := MeasureText(font, string(lineRunes[:sCol]))
-			eW, _ := MeasureText(font, string(lineRunes[:eCol]))
+			sCol := clampInt(selS-line.startIdx, 0, len(lineRunes))
+			eCol := clampInt(selE-line.startIdx, 0, len(lineRunes))
 
-			// 改行自体も選択されている場合は行末に少し幅を足す
-			if selE > line.endIdx && line.endIdx < len(te.runes) && te.runes[line.endIdx] == '\n' {
-				eW += 8.0
+			preStr := string(lineRunes[:sCol])
+			selStr := string(lineRunes[sCol:eCol])
+			postStr := string(lineRunes[eCol:])
+
+			preW, _ := MeasureText(font, preStr)
+			selW, _ := MeasureText(font, selStr)
+			bgW := selW
+			if selE > line.endIdx {
+				bgW += 8.0 // 改行自体も選択されている場合は行末に幅を足す
 			}
-			renderer.SetDrawColor(palette.selection.R, palette.selection.G, palette.selection.B, palette.selection.A)
+
+			renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, 255)
 			renderer.RenderFillRect(&sdl.FRect{
-				X: baseX + sW,
+				X: baseX + preW,
 				Y: lineY,
-				W: eW - sW,
+				W: bgW,
 				H: fontH,
 			})
+
+			RenderText(renderer, font, preStr, baseX, lineY, textColor)
+			RenderText(renderer, font, selStr, baseX+preW, lineY, selectionTextColor())
+			RenderText(renderer, font, postStr, baseX+preW+selW, lineY, textColor)
+
+			// この行にカーソルがある場合は点滅カーソルも重ねて描画
+			if idx == curLineIdx && te.focused && !te.ReadOnly && (sdl.Ticks()/500)%2 == 0 {
+				caretX := baseX + beforeWidth
+				renderer.SetDrawColor(palette.text.R, palette.text.G, palette.text.B, 255)
+				renderer.RenderLine(caretX, lineY+2, caretX, lineY+fontH-2)
+			}
+			continue
 		}
 
 		if idx != curLineIdx {

@@ -27,6 +27,8 @@ type QWidget interface {
 type QBaseWidget struct {
 	bounds             QRect
 	children           []QWidget
+	fixedWidth         float32 // > 0 の場合は固定幅として扱う
+	fixedHeight        float32 // > 0 の場合は固定高さとして扱う
 	fontSize           float32 // 0 の場合は QApplication のデフォルトサイズを使用
 	backgroundColor    sdl.Color
 	hasBackgroundColor bool
@@ -35,8 +37,19 @@ type QBaseWidget struct {
 	contextMenu        *QMenu
 }
 
-func (b *QBaseWidget) GetBounds() QRect    { return b.bounds }
-func (b *QBaseWidget) SetBounds(r QRect)   { b.bounds = r }
+func (b *QBaseWidget) GetBounds() QRect { return b.bounds }
+
+// SetBounds を更新：固定サイズが設定されている方向は指定値を維持する
+func (b *QBaseWidget) SetBounds(r QRect) {
+	if b.fixedWidth > 0 {
+		r.W = b.fixedWidth
+	}
+	if b.fixedHeight > 0 {
+		r.H = b.fixedHeight
+	}
+	b.bounds = r
+}
+
 func (b *QBaseWidget) Children() []QWidget { return b.children }
 func (b *QBaseWidget) AddChild(w QWidget)  { b.children = append(b.children, w) }
 
@@ -148,3 +161,34 @@ func (b *QBaseWidget) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
 		b.contextMenu.Draw(renderer)
 	}
 }
+
+// SetFixedWidth はウィジェットの横幅を固定します（0以下で解除）。
+func (b *QBaseWidget) SetFixedWidth(w float32) {
+	if w < 0 {
+		w = 0
+	}
+	b.fixedWidth = w
+	if w > 0 {
+		b.bounds.W = w
+	}
+}
+
+// SetFixedHeight はウィジェットの高さを固定します（0以下で解除）。
+func (b *QBaseWidget) SetFixedHeight(h float32) {
+	if h < 0 {
+		h = 0
+	}
+	b.fixedHeight = h
+	if h > 0 {
+		b.bounds.H = h
+	}
+}
+
+// SetFixedSize はウィジェットの幅と高さを同時に固定します。
+func (b *QBaseWidget) SetFixedSize(w, h float32) {
+	b.SetFixedWidth(w)
+	b.SetFixedHeight(h)
+}
+
+func (b *QBaseWidget) FixedWidth() float32  { return b.fixedWidth }
+func (b *QBaseWidget) FixedHeight() float32 { return b.fixedHeight }

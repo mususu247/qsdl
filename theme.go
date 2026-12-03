@@ -89,3 +89,11 @@ func currentPalette() qThemePalette {
 	}
 	return lightPalette
 }
+
+// selectionTextColor は palette.accent 背景の上で最も読みやすい反転文字色を返します。
+func selectionTextColor() sdl.Color {
+	if app := QApp(); app != nil && app.IsDarkMode() {
+		return sdl.Color{R: 20, G: 24, B: 30, A: 255}
+	}
+	return sdl.Color{R: 255, G: 255, B: 255, A: 255}
+}

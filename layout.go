@@ -132,6 +132,11 @@ func (l *QBoxLayout) SetBounds(r QRect) {
 	l.updateGeometry()
 }
 
+type fixedSizeProvider interface {
+	FixedWidth() float32
+	FixedHeight() float32
+}
+
 func (l *QBoxLayout) updateGeometry() {
 	count := len(l.items)
 	if count == 0 {
@@ -154,12 +159,28 @@ func (l *QBoxLayout) updateGeometry() {
 
 	totalSpacing := l.spacing * float32(count-1)
 
+	// 各アイテムが現在固定サイズを持つか判定するヘルパー
+	resolveItemFixed := func(item layoutItem) (bool, float32) {
+		if item.isFixed {
+			return true, item.fixedSize
+		}
+		if fp, ok := item.widget.(fixedSizeProvider); ok {
+			if l.direction == QDirectionVertical && fp.FixedHeight() > 0 {
+				return true, fp.FixedHeight()
+			}
+			if l.direction == QDirectionHorizontal && fp.FixedWidth() > 0 {
+				return true, fp.FixedWidth()
+			}
+		}
+		return false, 0
+	}
+
 	// 1. 固定サイズ合計と、残りを分け合う伸縮アイテムの合計Stretchを算出
 	var fixedTotal float32
 	totalStretch := 0
 	for _, item := range l.items {
-		if item.isFixed {
-			fixedTotal += item.fixedSize
+		if isFix, sz := resolveItemFixed(item); isFix {
+			fixedTotal += sz
 		} else {
 			s := item.stretch
 			if s == 0 {
@@ -178,8 +199,8 @@ func (l *QBoxLayout) updateGeometry() {
 
 		for _, item := range l.items {
 			var itemH float32
-			if item.isFixed {
-				itemH = item.fixedSize
+			if isFix, sz := resolveItemFixed(item); isFix {
+				itemH = sz
 			} else if totalStretch > 0 {
 				s := item.stretch
 				if s == 0 {
@@ -188,10 +209,15 @@ func (l *QBoxLayout) updateGeometry() {
 				itemH = flexibleH * (float32(s) / float32(totalStretch))
 			}
 
+			itemW := availW
+			if fp, ok := item.widget.(fixedSizeProvider); ok && fp.FixedWidth() > 0 {
+				itemW = min(fp.FixedWidth(), availW)
+			}
+
 			item.widget.SetBounds(QRect{
 				X: availX,
 				Y: currentY,
-				W: availW,
+				W: itemW,
 				H: itemH,
 			})
 			currentY += itemH + l.spacing
@@ -205,8 +231,8 @@ func (l *QBoxLayout) updateGeometry() {
 
 		for _, item := range l.items {
 			var itemW float32
-			if item.isFixed {
-				itemW = item.fixedSize
+			if isFix, sz := resolveItemFixed(item); isFix {
+				itemW = sz
 			} else if totalStretch > 0 {
 				s := item.stretch
 				if s == 0 {
@@ -215,11 +241,16 @@ func (l *QBoxLayout) updateGeometry() {
 				itemW = flexibleW * (float32(s) / float32(totalStretch))
 			}
 
+			itemH := availH
+			if fp, ok := item.widget.(fixedSizeProvider); ok && fp.FixedHeight() > 0 {
+				itemH = min(fp.FixedHeight(), availH)
+			}
+
 			item.widget.SetBounds(QRect{
 				X: currentX,
 				Y: availY,
 				W: itemW,
-				H: availH,
+				H: itemH,
 			})
 			currentX += itemW + l.spacing
 		}

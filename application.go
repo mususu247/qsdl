@@ -19,7 +19,6 @@ type QSignal[T any] struct {
 func (s *QSignal[T]) Connect(slot func(T)) {
 	s.slots = append(s.slots, slot)
 }
-
 func (s *QSignal[T]) Emit(arg T) {
 	for _, slot := range s.slots {
 		slot(arg)

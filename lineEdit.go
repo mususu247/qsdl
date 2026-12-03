@@ -645,6 +645,47 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 	insertStartX := baseX + beforeWidth
 	currentX := insertStartX
 
+	if !e.Enabled {
+		textColor = palette.disabledText
+	}
+	if e.hasTextColor {
+		textColor = e.textColor
+	}
+
+	// 選択範囲がある場合（IME変換中でない時）は、選択部分だけ青背景＋反転文字色で描画
+	if e.focused && e.hasSelection() && e.editingText == "" {
+		s, end := e.selectionRange()
+		preStr := string(e.runes[:s])
+		selStr := string(e.runes[s:end])
+		postStr := string(e.runes[end:])
+
+		preW, _ := MeasureText(font, preStr)
+		selW, _ := MeasureText(font, selStr)
+
+		// 選択背景（濃いアクセント色）
+		renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, 255)
+		renderer.RenderFillRect(&sdl.FRect{
+			X: baseX + preW,
+			Y: textY,
+			W: selW,
+			H: fontH,
+		})
+
+		RenderText(renderer, font, preStr, baseX, textY, textColor)
+		RenderText(renderer, font, selStr, baseX+preW, textY, selectionTextColor())
+		RenderText(renderer, font, postStr, baseX+preW+selW, textY, textColor)
+
+		// 点滅カーソル
+		if !e.ReadOnly && (sdl.Ticks()/500)%2 == 0 {
+			caretX := baseX + beforeWidth
+			renderer.SetDrawColor(palette.text.R, palette.text.G, palette.text.B, 255)
+			renderer.RenderLine(caretX, textY+2, caretX, textY+fontH-2)
+		}
+
+		restoreClip(renderer, prevClip)
+		return
+	}
+
 	// 5. 変換中テキストのスペース確保とインライン描画
 	cursorOffsetPx := int32(0)
 	if e.focused && e.editingText != "" {

@@ -256,3 +256,90 @@ func (l *QBoxLayout) updateGeometry() {
 		}
 	}
 }
+
+// contentPreferredSize はレイアウト内の全アイテムを収めるために必要な最小コンテンツサイズ（幅・高さ）を算出します。
+// QScrollArea の contentSizeProvider インターフェースを満たします。
+func (l *QBoxLayout) contentPreferredSize() (float32, float32) {
+	if l.fixedWidth > 0 && l.fixedHeight > 0 {
+		return l.fixedWidth, l.fixedHeight
+	}
+
+	count := len(l.items)
+	if count == 0 {
+		return l.margins.Left + l.margins.Right, l.margins.Top + l.margins.Bottom
+	}
+
+	const fallbackItemSize float32 = 28.0
+	var totalMain float32
+	var maxCross float32
+
+	for _, item := range l.items {
+		var itemW, itemH float32
+
+		// 1. 固定サイズ指定（QSpacerItem や SetFixedWidth/Height）の取得
+		if item.isFixed {
+			if l.direction == QDirectionVertical {
+				itemH = item.fixedSize
+			} else {
+				itemW = item.fixedSize
+			}
+		}
+		if fp, ok := item.widget.(fixedSizeProvider); ok {
+			if fw := fp.FixedWidth(); fw > 0 {
+				itemW = fw
+			}
+			if fh := fp.FixedHeight(); fh > 0 {
+				itemH = fh
+			}
+		}
+
+		// 2. ネストされた QBoxLayout や QScrollArea 等の推奨サイズを再帰取得
+		if cp, ok := item.widget.(contentSizeProvider); ok {
+			cw, ch := cp.contentPreferredSize()
+			if itemW == 0 {
+				itemW = cw
+			}
+			if itemH == 0 {
+				itemH = ch
+			}
+		}
+
+		// 3. 未指定方向のフォールバック（伸縮アイテムの最低限確保サイズ）
+		if l.direction == QDirectionVertical {
+			if itemH == 0 {
+				itemH = fallbackItemSize
+			}
+			totalMain += itemH
+			if itemW > maxCross {
+				maxCross = itemW
+			}
+		} else {
+			if itemW == 0 {
+				itemW = fallbackItemSize
+			}
+			totalMain += itemW
+			if itemH > maxCross {
+				maxCross = itemH
+			}
+		}
+	}
+
+	totalSpacing := l.spacing * float32(count-1)
+
+	var prefW, prefH float32
+	if l.direction == QDirectionVertical {
+		prefW = maxCross + l.margins.Left + l.margins.Right
+		prefH = totalMain + totalSpacing + l.margins.Top + l.margins.Bottom
+	} else {
+		prefW = totalMain + totalSpacing + l.margins.Left + l.margins.Right
+		prefH = maxCross + l.margins.Top + l.margins.Bottom
+	}
+
+	if l.fixedWidth > 0 {
+		prefW = l.fixedWidth
+	}
+	if l.fixedHeight > 0 {
+		prefH = l.fixedHeight
+	}
+	return prefW, prefH
+}

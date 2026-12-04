@@ -6,6 +6,8 @@ import "github.com/Zyko0/go-sdl3/sdl"
 type QListWidgetItem struct {
 	Text      string
 	Enabled   bool
+	Checkable bool
+	Checked   bool
 	Alignment QAlignment
 
 	hasTextColor bool
@@ -34,6 +36,21 @@ func (it *QListWidgetItem) SetBackgroundColor(r, g, b, a uint8) {
 	it.hasBgColor = true
 }
 
+func (it *QListWidgetItem) SetCheckable(checkable bool) {
+	it.Checkable = checkable
+	if !checkable {
+		it.Checked = false
+	}
+}
+
+func (it *QListWidgetItem) SetChecked(checked bool) {
+	it.Checked = checked
+}
+
+func (it *QListWidgetItem) IsChecked() bool {
+	return it.Checkable && it.Checked
+}
+
 // QListWidget は項目の一覧を表示・選択するリストボックスです。
 type QListWidget struct {
 	QBaseWidget
@@ -58,6 +75,7 @@ type QListWidget struct {
 	ItemClicked        QSignal[*QListWidgetItem]
 	ItemDoubleClicked  QSignal[*QListWidgetItem]
 	ItemActivated      QSignal[*QListWidgetItem]
+	ItemChanged        QSignal[*QListWidgetItem] // チェック状態が変更されたときに発火
 }
 
 func NewQListWidget() *QListWidget {
@@ -278,6 +296,19 @@ func (l *QListWidget) HandleEvent(event *sdl.Event) bool {
 			if row >= 0 && l.items[row].Enabled {
 				l.SetCurrentRow(row)
 				item := l.items[row]
+
+				// チェックボックス領域がクリックされた場合はチェック状態を反転
+				if item.Checkable {
+					_, hitRect := l.itemCheckBoxRect(row)
+					if hitRect.Contains(be.X, be.Y) {
+						item.Checked = !item.Checked
+						l.ItemClicked.Emit(item)
+						l.ItemChanged.Emit(item)
+						l.lastClickTicks = 0
+						return true
+					}
+				}
+
 				l.ItemClicked.Emit(item)
 
 				now := sdl.Ticks()
@@ -330,6 +361,12 @@ func (l *QListWidget) HandleEvent(event *sdl.Event) bool {
 				l.ItemActivated.Emit(item)
 			}
 			return true
+		case sdl.K_SPACE:
+			if item := l.CurrentItem(); item != nil && item.Enabled && item.Checkable {
+				item.Checked = !item.Checked
+				l.ItemChanged.Emit(item)
+				return true
+			}
 		}
 	}
 	return false
@@ -433,14 +470,67 @@ func (l *QListWidget) Draw(renderer *sdl.Renderer) {
 			}
 
 			const padTextX float32 = 12
-			availW := max(innerW-padTextX*2, 0)
+			textOffsetX := padTextX
+
+			// チェックボックスの描画（item.Checkable == true の場合）
+			if item.Checkable {
+				cbRect, _ := l.itemCheckBoxRect(i)
+				box := sdl.FRect{X: cbRect.X, Y: cbRect.Y, W: cbRect.W, H: cbRect.H}
+
+				boxFill := palette.surface
+				boxBorder := palette.buttonBorder
+				if !item.Enabled {
+					boxFill = palette.disabledSurface
+					boxBorder = palette.border
+				} else if isSelected {
+					// 選択行（青背景）の上でもくっきり見える反転配色
+					if item.Checked {
+						boxFill = selectionTextColor()
+						boxBorder = selectionTextColor()
+					} else {
+						boxFill = palette.accent
+						boxBorder = selectionTextColor()
+					}
+				} else if item.Checked {
+					boxFill = palette.accent
+					boxBorder = palette.accent
+				} else if isHovered {
+					boxFill = palette.buttonHover
+					boxBorder = palette.accent
+				}
+
+				drawSoftRoundedRect(renderer, box, boxFill, boxBorder)
+
+				if item.Checked {
+					chkColor := sdl.Color{R: 255, G: 255, B: 255, A: 255}
+					if !item.Enabled {
+						chkColor = palette.disabledText
+					} else if isSelected {
+						chkColor = palette.accent
+					}
+					renderer.SetDrawColor(chkColor.R, chkColor.G, chkColor.B, chkColor.A)
+
+					s := cbRect.W / 16.0
+					x1, y1 := cbRect.X+3.5*s, cbRect.Y+8.2*s
+					x2, y2 := cbRect.X+6.8*s, cbRect.Y+11.5*s
+					x3, y3 := cbRect.X+12.8*s, cbRect.Y+4.8*s
+					for off := float32(-0.5); off <= 0.5; off += 0.5 {
+						renderer.RenderLine(x1, y1+off, x2, y2+off)
+						renderer.RenderLine(x2, y2+off, x3, y3+off)
+					}
+				}
+
+				textOffsetX += cbRect.W + 8
+			}
+
+			availW := max(innerW-textOffsetX-padTextX, 0)
 			if availW > 0 && item.Text != "" {
 				dispText := ElideTextTTF(font, item.Text, availW)
 				tw, th := MeasureText(font, dispText)
 
-				tx := baseX + padTextX
+				tx := baseX + textOffsetX
 				if (item.Alignment & AlignHCenter) != 0 {
-					tx = baseX + (innerW-tw)/2
+					tx = baseX + textOffsetX + (availW-tw)/2
 				} else if (item.Alignment & AlignRight) != 0 {
 					tx = baseX + innerW - padTextX - tw
 				}
@@ -450,12 +540,7 @@ func (l *QListWidget) Draw(renderer *sdl.Renderer) {
 				if !item.Enabled {
 					tc = palette.disabledText
 				} else if isSelected {
-					// 選択時は背景の青に対して高コントラストな反転色にする
-					if app := QApp(); app != nil && app.IsDarkMode() {
-						tc = sdl.Color{R: 20, G: 24, B: 30, A: 255}
-					} else {
-						tc = sdl.Color{R: 255, G: 255, B: 255, A: 255}
-					}
+					tc = selectionTextColor()
 				} else if item.hasTextColor {
 					tc = item.textColor
 				} else if l.hasTextColor {
@@ -487,4 +572,24 @@ func (l *QListWidget) Draw(renderer *sdl.Renderer) {
 	}
 	renderer.SetDrawColor(border.R, border.G, border.B, border.A)
 	renderer.RenderRect(&sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H})
+}
+
+func (l *QListWidget) itemCheckBoxRect(row int) (drawRect, hitRect QRect) {
+	bounds := l.GetBounds()
+	const padY float32 = 4
+	const padLeft float32 = 12
+	const boxSize float32 = 16
+
+	rowTop := bounds.Y + padY - l.scrollY + float32(row)*l.rowHeight
+	boxX := bounds.X + 4 + padLeft
+	boxY := rowTop + (l.rowHeight-boxSize)/2
+
+	drawRect = QRect{X: boxX, Y: boxY, W: boxSize, H: boxSize}
+	hitRect = QRect{
+		X: bounds.X + 4,
+		Y: rowTop,
+		W: padLeft + boxSize + 6,
+		H: l.rowHeight,
+	}
+	return drawRect, hitRect
 }

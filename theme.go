@@ -90,10 +90,17 @@ func currentPalette() qThemePalette {
 	return lightPalette
 }
 
+// contrastTextColor は背景色 bg に対して最も読みやすい文字色（黒または白）を自動判定して返します。
+func contrastTextColor(bg sdl.Color) sdl.Color {
+	// 相対輝度の簡易計算（ITU-R BT.601）
+	lum := 0.299*float64(bg.R) + 0.587*float64(bg.G) + 0.114*float64(bg.B)
+	if lum > 150 {
+		return sdl.Color{R: 24, G: 28, B: 34, A: 255} // 明るい背景には濃い黒文字
+	}
+	return sdl.Color{R: 255, G: 255, B: 255, A: 255} // 暗い背景には白文字
+}
+
 // selectionTextColor は palette.accent 背景の上で最も読みやすい反転文字色を返します。
 func selectionTextColor() sdl.Color {
-	if app := QApp(); app != nil && app.IsDarkMode() {
-		return sdl.Color{R: 20, G: 24, B: 30, A: 255}
-	}
-	return sdl.Color{R: 255, G: 255, B: 255, A: 255}
+	return contrastTextColor(currentPalette().accent)
 }

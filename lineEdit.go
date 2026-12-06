@@ -11,6 +11,7 @@ import (
 
 // QEchoMode) は QLineEdit のテキスト表示モードです。
 type QEchoMode int
+type QLineEditActionPosition int
 
 const (
 	Normal             = iota
@@ -19,7 +20,20 @@ const (
 	PasswordEchoOnEdit = iota
 )
 
+const (
+	QLineEditLeadingPosition  QLineEditActionPosition = iota // 入力欄の左端
+	QLineEditTrailingPosition                                // 入力欄の右端
+)
+
 const passwordEchoOnEditDelay = time.Second
+
+type lineEditActionEntry struct {
+	action   *QAction
+	position QLineEditActionPosition
+	bounds   QRect
+	hovered  bool
+	pressed  bool
+}
 
 type QLineEdit struct {
 	QBaseWidget
@@ -31,6 +45,7 @@ type QLineEdit struct {
 	maxLength          int16
 	echoMode           QEchoMode
 	echoRevealUntil    []time.Time
+	actions            []*lineEditActionEntry
 
 	focused            bool
 	hovered            bool
@@ -138,6 +153,11 @@ func (e *QLineEdit) SetText(text string) {
 	e.editingText = ""
 	e.clearEchoReveal()
 	e.TextChanged.Emit(e.Text())
+}
+
+// SetPlaceholderText は未入力時に表示するプレースホルダー文字列を設定します。
+func (e *QLineEdit) SetPlaceholderText(text string) {
+	e.PlaceholderText = text
 }
 
 // SetMaxLength は入力可能な文字数の上限を指定します。
@@ -286,13 +306,18 @@ func (e *QLineEdit) HandleEvent(event *sdl.Event) bool {
 	font := e.ResolveFont()
 	const padX float32 = 10.0
 
+	leftInset, _ := e.updateActionRects(bounds)
+
 	switch event.Type {
 	case sdl.EVENT_MOUSE_MOTION:
 		me := event.MouseMotionEvent()
 		e.hovered = bounds.Contains(me.X, me.Y)
 		e.clearButtonHovered = e.hasClearButton() && e.clearButtonBounds(bounds).Contains(me.X, me.Y)
+		for _, entry := range e.actions {
+			entry.hovered = entry.action.Visible && entry.action.Enabled && entry.bounds.Contains(me.X, me.Y)
+		}
 		if e.draggingText && e.focused && e.editingText == "" {
-			textStartX := bounds.X + padX - e.scrollX
+			textStartX := bounds.X + leftInset - e.scrollX
 			e.cursorPos = e.findClosestCursorPos(font, textStartX, me.X)
 			return true
 		}
@@ -302,6 +327,18 @@ func (e *QLineEdit) HandleEvent(event *sdl.Event) bool {
 		be := event.MouseButtonEvent()
 		if be.Button == uint8(sdl.BUTTON_LEFT) {
 			e.clearButtonPressed = false
+			// 埋め込みアクションのクリック判定
+			for _, entry := range e.actions {
+				if entry.action.Visible && entry.action.Enabled && entry.bounds.Contains(be.X, be.Y) {
+					if !e.focused {
+						e.SetFocus(true, be.WindowID)
+					}
+					entry.pressed = true
+					e.draggingText = false
+					return true
+				}
+			}
+
 			if e.hasClearButton() && e.clearButtonBounds(bounds).Contains(be.X, be.Y) {
 				if !e.focused {
 					e.SetFocus(true, be.WindowID)
@@ -329,22 +366,40 @@ func (e *QLineEdit) HandleEvent(event *sdl.Event) bool {
 		return false
 
 	case sdl.EVENT_MOUSE_BUTTON_UP:
-		if event.MouseButtonEvent().Button == uint8(sdl.BUTTON_LEFT) && e.clearButtonPressed {
-			e.clearButtonPressed = false
-			if e.hasClearButton() && e.clearButtonBounds(bounds).Contains(event.MouseButtonEvent().X, event.MouseButtonEvent().Y) {
-				e.SetText("")
-				e.editingStart = 0
-				e.editingLength = 0
-				e.scrollX = 0
+		if event.MouseButtonEvent().Button == uint8(sdl.BUTTON_LEFT) {
+			be := event.MouseButtonEvent()
+
+			// 1. 埋め込みアクションボタンのリリース判定
+			for _, entry := range e.actions {
+				if entry.pressed {
+					entry.pressed = false
+					if entry.action.Visible && entry.action.Enabled && entry.bounds.Contains(be.X, be.Y) {
+						entry.action.Trigger()
+					}
+					return true
+				}
 			}
-			return true
-		}
-		if event.MouseButtonEvent().Button == uint8(sdl.BUTTON_LEFT) && e.draggingText {
-			e.draggingText = false
-			if e.selAnchor == e.cursorPos {
-				e.selAnchor = -1
+
+			// 2. クリアボタンのリリース判定
+			if e.clearButtonPressed {
+				e.clearButtonPressed = false
+				if e.hasClearButton() && e.clearButtonBounds(bounds).Contains(be.X, be.Y) {
+					e.SetText("")
+					e.editingStart = 0
+					e.editingLength = 0
+					e.scrollX = 0
+				}
+				return true
 			}
-			return true
+
+			// 3. テキスト範囲選択ドラッグの終了
+			if e.draggingText {
+				e.draggingText = false
+				if e.selAnchor == e.cursorPos {
+					e.selAnchor = -1
+				}
+				return true
+			}
 		}
 		return false
 	}
@@ -552,12 +607,39 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 	}
 
 	const padX float32 = 10.0
-	innerW := bounds.W - padX*2
-	if e.hasClearButton() {
-		innerW -= 16 + 6
-	}
+	leftInset, rightInset := e.updateActionRects(bounds)
+	innerW := bounds.W - leftInset - rightInset
 	if innerW <= 0 {
 		return
+	}
+
+	// 埋め込みアクションボタンの描画（必ず font := e.ResolveFont() より後に書く）
+	for _, entry := range e.actions {
+		act := entry.action
+		if act == nil || !act.Visible || entry.bounds.W <= 0 || entry.bounds.H <= 0 {
+			continue
+		}
+		r := sdl.FRect{X: entry.bounds.X, Y: entry.bounds.Y, W: entry.bounds.W, H: entry.bounds.H}
+		isChecked := act.Checkable && act.Checked
+
+		if entry.pressed && act.Enabled {
+			drawSoftRoundedRect(renderer, r, palette.buttonPressed, palette.accent)
+		} else if isChecked && act.Enabled {
+			drawSoftRoundedRect(renderer, r, palette.buttonChecked, palette.accent)
+		} else if entry.hovered && act.Enabled {
+			drawSoftRoundedRect(renderer, r, palette.buttonHover, palette.border)
+		}
+
+		tc := palette.placeholder
+		if !act.Enabled || !e.Enabled {
+			tc = palette.disabledText
+		} else if isChecked {
+			tc = palette.accent
+		} else if entry.hovered {
+			tc = palette.text
+		}
+		tw, th := MeasureText(font, act.Text)
+		RenderText(renderer, font, act.Text, r.X+(r.W-tw)/2, r.Y+(r.H-th)/2, tc)
 	}
 
 	fontH := float32(font.Height())
@@ -593,7 +675,7 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 
 	prevClip, _ := renderer.ClipRect()
 	renderer.SetClipRect(&sdl.Rect{
-		X: int32(bounds.X + padX - 2),
+		X: int32(bounds.X + leftInset - 2),
 		Y: int32(bounds.Y + 2),
 		W: int32(innerW + 4),
 		H: int32(bounds.H - 4),
@@ -608,7 +690,7 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 			alignmentOffset = innerW - contentWidth
 		}
 	}
-	baseX := bounds.X + padX + alignmentOffset - e.scrollX
+	baseX := bounds.X + leftInset + alignmentOffset - e.scrollX
 
 	// プレースホルダー
 	if isPlaceholder {
@@ -782,4 +864,99 @@ func clampInt(v, minV, maxV int) int {
 		return maxV
 	}
 	return v
+}
+
+// Clear は入力されているテキストをすべて消去します。
+func (e *QLineEdit) Clear() {
+	if len(e.runes) == 0 && e.editingText == "" {
+		return
+	}
+	e.SetText("")
+	e.editingStart = 0
+	e.editingLength = 0
+	e.scrollX = 0
+}
+
+// SelectAll は入力されているテキスト全体を選択状態にします。
+func (e *QLineEdit) SelectAll() {
+	if len(e.runes) == 0 {
+		return
+	}
+	e.selAnchor = 0
+	e.cursorPos = len(e.runes)
+}
+
+// HasSelectedText はテキストの一部または全部が選択されているかを返します。
+func (e *QLineEdit) HasSelectedText() bool {
+	return e.hasSelection()
+}
+
+// SelectedText は現在選択されている部分の文字列を返します（未選択時は空文字）。
+func (e *QLineEdit) SelectedText() string {
+	if !e.hasSelection() {
+		return ""
+	}
+	s, end := e.selectionRange()
+	return string(e.runes[s:end])
+}
+
+// AddAction は指定位置に新しいアクションボタンを追加して返します。
+func (e *QLineEdit) AddAction(text string, pos QLineEditActionPosition) *QAction {
+	act := NewQAction(text)
+	e.AddActionObject(act, pos)
+	return act
+}
+
+// AddActionObject は既存の QAction を入力欄の左端または右端に埋め込みます。
+func (e *QLineEdit) AddActionObject(action *QAction, pos QLineEditActionPosition) {
+	if action == nil {
+		return
+	}
+	e.actions = append(e.actions, &lineEditActionEntry{
+		action:   action,
+		position: pos,
+	})
+}
+
+// updateActionRects は左端・右端アクションの矩形を計算し、テキスト領域の左右インセットを返します。
+func (e *QLineEdit) updateActionRects(bounds QRect) (leftInset, rightInset float32) {
+	font := e.ResolveFont()
+	const padEdge float32 = 6
+	const gap float32 = 4
+	btnH := max(bounds.H-6, 0)
+	btnY := bounds.Y + (bounds.H-btnH)/2
+
+	curL := bounds.X + padEdge
+	curR := bounds.X + bounds.W - padEdge
+
+	// 1. クリアボタンがある場合は最右端に配置
+	if e.hasClearButton() {
+		cb := e.clearButtonBounds(bounds)
+		curR = cb.X - gap
+	}
+
+	// 2. 各アクションの配置（Trailing は右から左へ、Leading は左から右へ並べる）
+	for _, entry := range e.actions {
+		if entry.action == nil || !entry.action.Visible {
+			entry.bounds = QRect{}
+			continue
+		}
+		tw := float32(len([]rune(entry.action.Text))) * 8
+		if font != nil {
+			tw, _ = MeasureText(font, entry.action.Text)
+		}
+		btnW := max(tw+10, 20)
+
+		if entry.position == QLineEditLeadingPosition {
+			entry.bounds = QRect{X: curL, Y: btnY, W: btnW, H: btnH}
+			curL += btnW + gap
+		} else {
+			entry.bounds = QRect{X: curR - btnW, Y: btnY, W: btnW, H: btnH}
+			curR -= btnW + gap
+		}
+	}
+
+	leftInset = max(curL-bounds.X, 10.0)
+	rightInset = max((bounds.X+bounds.W)-curR, 10.0)
+	return leftInset, rightInset
 }

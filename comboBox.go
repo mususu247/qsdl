@@ -406,9 +406,10 @@ func (b *QComboBox) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
 			H: comboBoxItemHeight - 2,
 		}
 
-		if index == b.hoveredIndex {
+		switch index {
+		case b.hoveredIndex:
 			drawSoftRoundedRect(renderer, itemRect, palette.menuHover, palette.accent)
-		} else if index == b.currentIndex {
+		case b.currentIndex:
 			drawSoftRoundedRect(renderer, itemRect, palette.selection, palette.accent)
 		}
 

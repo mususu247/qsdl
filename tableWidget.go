@@ -617,39 +617,6 @@ func (t *QTableWidget) ensureCellVisible(row, col int) {
 	t.clampScroll()
 }
 
-func (t *QTableWidget) scrollBarMetrics() (visible bool, trackRect, thumbRect QRect, maxScrollY float32) {
-	bounds := t.GetBounds()
-	_, hHeadH := t.headerOffsets()
-	const sbW float32 = 10.0
-	viewH := max(bounds.H-hHeadH, 0)
-	_, totalH := t.totalContentSize()
-	if totalH <= viewH || viewH <= 0 {
-		return false, QRect{}, QRect{}, 0
-	}
-	maxScrollY = totalH - viewH
-	trackRect = QRect{
-		X: bounds.X + bounds.W - sbW - 1,
-		Y: bounds.Y + hHeadH + 1,
-		W: sbW,
-		H: max(viewH-2, 0),
-	}
-	thumbH := max(trackRect.H*(viewH/totalH), 24)
-	if thumbH > trackRect.H {
-		thumbH = trackRect.H
-	}
-	ratio := float32(0)
-	if maxScrollY > 0 {
-		ratio = min(max(t.scrollY/maxScrollY, 0), 1)
-	}
-	thumbRect = QRect{
-		X: trackRect.X,
-		Y: trackRect.Y + (trackRect.H-thumbH)*ratio,
-		W: trackRect.W,
-		H: thumbH,
-	}
-	return true, trackRect, thumbRect, maxScrollY
-}
-
 func (t *QTableWidget) HandleEvent(event *sdl.Event) bool {
 	bounds := t.GetBounds()
 	vVis, vTrack, vThumb, vMaxY, hVis, hTrack, hThumb, hMaxX := t.bothScrollBarMetrics()

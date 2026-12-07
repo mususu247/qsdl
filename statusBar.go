@@ -6,7 +6,6 @@ import (
 	"github.com/Zyko0/go-sdl3/sdl"
 )
 
-// QStatusBar は Qt の QStatusBar に相当するステータス表示ウィジェットです。
 type QStatusBar struct {
 	QBaseWidget
 	message   string
@@ -19,7 +18,6 @@ func NewQStatusBar() *QStatusBar {
 	return &QStatusBar{}
 }
 
-// ShowMessage はメッセージを表示します。正の timeoutMs を指定すると、そのミリ秒後に消去します。
 func (s *QStatusBar) ShowMessage(message string, timeoutMs ...int) {
 	s.expiresAt = time.Time{}
 	if len(timeoutMs) > 0 && timeoutMs[0] > 0 {
@@ -32,7 +30,6 @@ func (s *QStatusBar) ShowMessage(message string, timeoutMs ...int) {
 	s.MessageChanged.Emit(message)
 }
 
-// ClearMessage は現在のメッセージを消去します。
 func (s *QStatusBar) ClearMessage() {
 	s.expiresAt = time.Time{}
 	if s.message == "" {
@@ -42,7 +39,6 @@ func (s *QStatusBar) ClearMessage() {
 	s.MessageChanged.Emit("")
 }
 
-// CurrentMessage は現在表示中のメッセージを返します。
 func (s *QStatusBar) CurrentMessage() string {
 	s.expireMessage()
 	return s.message

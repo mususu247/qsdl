@@ -15,7 +15,6 @@ const (
 	menuMinWidth        float32 = 160
 )
 
-// QAction は QMenu 内で実行できるアクションです。
 type QAction struct {
 	Text      string
 	Shortcut  string
@@ -156,7 +155,6 @@ func parseKeyToken(token string) (sdl.Keycode, bool) {
 	return 0, false
 }
 
-// QMenu はメニューバーや右クリックから開くポップアップメニューです。
 type QMenu struct {
 	QBaseWidget
 	Title string
@@ -590,7 +588,6 @@ func (m *QMenu) selectAction(direction int) {
 	m.hoveredAction = -1
 }
 
-// QMenuBar はウィンドウ上端に配置するメニューバーです。
 type QMenuBar struct {
 	QBaseWidget
 	menus        []*QMenu
@@ -859,7 +856,6 @@ func (b *QMenuBar) activeMenuWidget() *QMenu {
 	return b.menus[b.activeMenu]
 }
 
-// drawMenuShadow はポップアップメニューの背後にドロップシャドウを描画します。
 func drawMenuShadow(renderer *sdl.Renderer, bounds QRect) {
 	prevMode, _ := renderer.DrawBlendMode()
 	renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
@@ -877,7 +873,6 @@ func drawMenuShadow(renderer *sdl.Renderer, bounds QRect) {
 	renderer.SetDrawBlendMode(prevMode)
 }
 
-// drawSoftRoundedRect は四隅を1px落とした角丸風ハイライト矩形を描画します。
 func drawSoftRoundedRect(renderer *sdl.Renderer, r sdl.FRect, fill, border sdl.Color) {
 	if r.W < 4 || r.H < 4 {
 		renderer.SetDrawColor(fill.R, fill.G, fill.B, fill.A)

@@ -1,6 +1,5 @@
 package qsdl
 
-// QFormLayout はラベルと入力ウィジェットを行単位で配置します。
 type QFormLayout struct {
 	*QGridLayout
 	row int
@@ -20,7 +19,6 @@ func (l *QFormLayout) AddRow(label string, field QWidget) {
 	l.AddRowWithLabel(NewQLabel(label), field)
 }
 
-// AddRowWithLabel は任意のウィジェットをラベルとして行に追加します。
 func (l *QFormLayout) AddRowWithLabel(label, field QWidget) {
 	if label == nil || field == nil {
 		panic("label and field widgets must not be nil")

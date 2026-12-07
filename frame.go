@@ -2,28 +2,25 @@ package qsdl
 
 import "github.com/Zyko0/go-sdl3/sdl"
 
-// QFrameShape は Qt の QFrame::Shape に相当する枠線の形状です。
 type QFrameShape int
 
 const (
-	QFrameNoFrame     QFrameShape = iota // 枠線なし
-	QFrameBox                            // シンプルな矩形枠
-	QFramePanel                          // 立体的なパネル枠
-	QFrameStyledPanel                    // Qt6 Fusion 風の角丸パネル
-	QFrameHLine                          // 水平区切り線（セパレーター）
-	QFrameVLine                          // 垂直区切り線（セパレーター）
+	QFrameNoFrame QFrameShape = iota
+	QFrameBox
+	QFramePanel
+	QFrameStyledPanel
+	QFrameHLine
+	QFrameVLine
 )
 
-// QFrameShadow は Qt の QFrame::Shadow に相当する立体表現です。
 type QFrameShadow int
 
 const (
-	QFramePlain  QFrameShadow = iota // フラットな単色線
-	QFrameRaised                     // 浮き上がった立体感
-	QFrameSunken                     // 凹んだ立体感
+	QFramePlain QFrameShadow = iota
+	QFrameRaised
+	QFrameSunken
 )
 
-// QFrame は枠線や区切り線を表示するコンテナウィジェットです。
 type QFrame struct {
 	QBaseWidget
 	shape        QFrameShape
@@ -56,7 +53,6 @@ func (f *QFrame) SetFrameShadow(shadow QFrameShadow) {
 
 func (f *QFrame) FrameShadow() QFrameShadow { return f.shadow }
 
-// SetFrameStyle は Shape と Shadow を同時に設定します（Qtの setFrameStyle に相当）。
 func (f *QFrame) SetFrameStyle(shape QFrameShape, shadow QFrameShadow) {
 	f.shape = shape
 	f.shadow = shadow
@@ -178,7 +174,6 @@ func (f *QFrame) Draw(renderer *sdl.Renderer) {
 	}
 	palette := currentPalette()
 
-	// 1. 水平区切り線（HLine）と垂直区切り線（VLine）
 	if f.shape == QFrameHLine {
 		f.drawHLine(renderer, bounds, palette)
 		for _, child := range f.children {
@@ -194,7 +189,6 @@ func (f *QFrame) Draw(renderer *sdl.Renderer) {
 		return
 	}
 
-	// 2. パネル背景の塗りつぶし
 	hasDefaultCard := f.shape == QFrameStyledPanel || f.shape == QFramePanel
 	if f.hasBackgroundColor || hasDefaultCard {
 		bg := palette.surface
@@ -217,10 +211,8 @@ func (f *QFrame) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 3. 枠線（Box / Panel / StyledPanel）の描画
 	if f.shape != QFrameNoFrame && f.lineWidth > 0 {
 		if f.shape == QFrameStyledPanel && f.shadow == QFramePlain {
-			// 上端の微細ハイライトを追加して Qt6 Fusion 風にする
 			if bounds.W > 4 && bounds.H > 3 {
 				hl := palette.buttonHighlight
 				renderer.SetDrawColor(hl.R, hl.G, hl.B, hl.A)
@@ -231,7 +223,6 @@ func (f *QFrame) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 4. 子ウィジェット描画
 	for _, child := range f.children {
 		child.Draw(renderer)
 	}
@@ -252,7 +243,7 @@ func (f *QFrame) drawBevelRect(renderer *sdl.Renderer, bounds QRect, palette qTh
 	case QFrameSunken:
 		topLeft = darkCol
 		bottomRight = lightCol
-	default: // QFramePlain
+	default:
 		topLeft = palette.border
 		bottomRight = palette.border
 	}
@@ -277,7 +268,6 @@ func (f *QFrame) drawBevelRect(renderer *sdl.Renderer, bounds QRect, palette qTh
 		renderer.RenderLine(r, t, r, b)
 	}
 
-	// Box 形状で Raised / Sunken の場合は内側にもう1段反転ベベルを引く（Qt6の Box 立体表現）
 	if f.shape == QFrameBox && f.shadow != QFramePlain {
 		off := float32(steps) + f.midLineWidth
 		l := bounds.X + off

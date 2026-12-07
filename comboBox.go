@@ -13,7 +13,6 @@ const (
 	comboBoxPopupPadY    float32 = 4
 )
 
-// QComboBox は項目から一つを選ぶドロップダウンウィジェットです。
 type QComboBox struct {
 	QBaseWidget
 	Enabled bool
@@ -294,7 +293,6 @@ func (b *QComboBox) Draw(renderer *sdl.Renderer) {
 	rect := sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H}
 	drawSoftRoundedRect(renderer, rect, background, border)
 
-	// 展開中・フォーカス時は2px枠線で強調
 	if b.Enabled && (b.popupOpen || b.focused) && bounds.W > 4 && bounds.H > 4 {
 		renderer.SetDrawColor(border.R, border.G, border.B, border.A)
 		renderer.RenderRect(&sdl.FRect{X: bounds.X + 1, Y: bounds.Y + 1, W: bounds.W - 2, H: bounds.H - 2})
@@ -304,7 +302,6 @@ func (b *QComboBox) Draw(renderer *sdl.Renderer) {
 		renderer.RenderLine(bounds.X+2, bounds.Y+1, bounds.X+bounds.W-3, bounds.Y+1)
 	}
 
-	// 右端の区切り線とシェブロン矢印（太線）
 	arrowX := bounds.X + bounds.W - comboBoxArrowWidth
 	if bounds.W > comboBoxArrowWidth+12 {
 		prevMode, _ := renderer.DrawBlendMode()
@@ -334,7 +331,6 @@ func (b *QComboBox) Draw(renderer *sdl.Renderer) {
 		renderer.RenderLine(cx, cy+3.5, cx+4.5, cy-1)
 	}
 
-	// 選択中テキスト描画
 	if font := b.ResolveFont(); font != nil {
 		const padLeft float32 = 10
 		availW := max(bounds.W-comboBoxArrowWidth-padLeft-6, 0)
@@ -369,7 +365,6 @@ func (b *QComboBox) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
 		background = b.backgroundColor
 	}
 
-	// ドロップシャドウとポップアップ本体枠
 	drawMenuShadow(renderer, popup)
 
 	renderer.SetDrawColor(background.R, background.G, background.B, background.A)
@@ -413,7 +408,6 @@ func (b *QComboBox) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
 			drawSoftRoundedRect(renderer, itemRect, palette.selection, palette.accent)
 		}
 
-		// 現在選択中の項目には左端にチェックマークを描画
 		if index == b.currentIndex {
 			renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, palette.accent.A)
 			cx := popup.X + 10
@@ -435,7 +429,6 @@ func (b *QComboBox) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
 		RenderText(renderer, font, text, textX, itemY+(comboBoxItemHeight-textHeight)/2, textColor)
 	}
 
-	// スクロールが必要な場合のスリムスクロールバー
 	if hasScrollbar && visibleCount > 0 {
 		trackX := popup.X + popup.W - 8
 		trackY := popup.Y + comboBoxPopupPadY

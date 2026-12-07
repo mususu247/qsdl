@@ -9,13 +9,11 @@ import (
 	"github.com/Zyko0/go-sdl3/ttf"
 )
 
-// QTableCell はシグナル通知用の行・列座標です
 type QTableCell struct {
 	Row int
 	Col int
 }
 
-// QTableWidgetItem はテーブルの各セルのデータを保持します
 type QTableWidgetItem struct {
 	Text      string
 	Alignment QAlignment
@@ -49,7 +47,6 @@ func (it *QTableWidgetItem) SetBackgroundColor(r, g, b, a uint8) {
 	it.hasBgColor = true
 }
 
-// QTableWidget は Qt の QTableWidget を再現した表ウィジェットです
 type QTableWidget struct {
 	QBaseWidget
 	rows       int
@@ -71,14 +68,13 @@ type QTableWidget struct {
 
 	currentRow    int
 	currentCol    int
-	selAnchorRow  int // 範囲選択の始点行（-1 = 単一セル選択）
-	selAnchorCol  int // 範囲選択の始点列
+	selAnchorRow  int
+	selAnchorCol  int
 	selectingDrag bool
 	hoveredRow    int
 	hoveredCol    int
 	focused       bool
 
-	// セル編集状態
 	editing       bool
 	editRow       int
 	editCol       int
@@ -88,7 +84,6 @@ type QTableWidget struct {
 	editCompStart int32
 	editCompLen   int32
 
-	// スクロール状態
 	scrollX           float32
 	scrollY           float32
 	draggingScroll    bool
@@ -100,21 +95,19 @@ type QTableWidget struct {
 	hScrollStartVal   float32
 	hScrollHovered    bool
 
-	// ダブルクリック判定用
 	lastClickTicks uint64
 	lastClickRow   int
 	lastClickCol   int
 
-	// シグナル
 	CellClicked        QSignal[QTableCell]
 	CellDoubleClicked  QSignal[QTableCell]
 	CellChanged        QSignal[QTableCell]
 	CurrentCellChanged QSignal[QTableCell]
 
-	hoveredColDivider  int     // ホバー中の列境界インデックス（-1 = なし）
-	resizingCol        int     // ドラッグ中の列インデックス（-1 = なし）
-	resizeStartX       float32 // ドラッグ開始時のマウスX座標
-	resizeStartWidth   float32 // ドラッグ開始時の列幅
+	hoveredColDivider  int
+	resizingCol        int
+	resizeStartX       float32
+	resizeStartWidth   float32
 	cursorEW           *sdl.Cursor
 	cursorDefault      *sdl.Cursor
 	resizeCursorActive bool
@@ -446,7 +439,6 @@ func (t *QTableWidget) cellAt(px, py float32) (row, col int) {
 	return row, col
 }
 
-// headerColDividerAt は水平ヘッダー上の列境界インデックス（col の右端）を返します（該当なしは -1）
 func (t *QTableWidget) headerColDividerAt(px, py float32) int {
 	if !t.showHHeader {
 		return -1
@@ -500,7 +492,6 @@ func (t *QTableWidget) bothScrollBarMetrics() (vVis bool, vTrack, vThumb QRect, 
 	rawViewH := max(bounds.H-hHeadH, 0)
 	totalW, totalH := t.totalContentSize()
 
-	// 1. まず仮判定し、もう片方のバーが出現することで領域が狭まるケースも考慮して確定する
 	vVis = totalH > rawViewH && rawViewH > sbSize
 	hVis = totalW > rawViewW && rawViewW > sbSize
 	if vVis && totalW > max(rawViewW-sbSize, 0) {
@@ -672,7 +663,6 @@ func (t *QTableWidget) HandleEvent(event *sdl.Event) bool {
 		be := event.MouseButtonEvent()
 		if be.Button == uint8(sdl.BUTTON_LEFT) {
 
-			// ヘッダーの列境界クリックを最優先で判定
 			if divCol := t.headerColDividerAt(be.X, be.Y); divCol >= 0 {
 				t.focused = true
 				if t.editing {
@@ -685,7 +675,6 @@ func (t *QTableWidget) HandleEvent(event *sdl.Event) bool {
 				return true
 			}
 
-			// 縦スクロールバーのクリック
 			if vVis && vTrack.Contains(be.X, be.Y) {
 				t.focused = true
 				if vThumb.Contains(be.X, be.Y) {
@@ -702,7 +691,6 @@ func (t *QTableWidget) HandleEvent(event *sdl.Event) bool {
 				return true
 			}
 
-			// 横スクロールバーのクリック
 			if hVis && hTrack.Contains(be.X, be.Y) {
 				t.focused = true
 				if hThumb.Contains(be.X, be.Y) {
@@ -719,7 +707,6 @@ func (t *QTableWidget) HandleEvent(event *sdl.Event) bool {
 				return true
 			}
 
-			// EVENT_MOUSE_BUTTON_DOWN のセルクリック処理
 			if bounds.Contains(be.X, be.Y) {
 				t.focused = true
 				r, c := t.cellAt(be.X, be.Y)
@@ -796,7 +783,6 @@ func (t *QTableWidget) HandleEvent(event *sdl.Event) bool {
 	case sdl.EVENT_MOUSE_WHEEL:
 		we := event.MouseWheelEvent()
 		if bounds.Contains(we.MouseX, we.MouseY) || t.focused {
-			// Shiftキーを押しながらのホイール操作も横スクロールに割り当て
 			if (sdl.GetModState() & sdl.KMOD_SHIFT) != 0 {
 				t.scrollX -= we.Y * 40
 			} else {
@@ -820,12 +806,13 @@ func (t *QTableWidget) HandleEvent(event *sdl.Event) bool {
 		if !t.focused {
 			return false
 		}
-		// セル選択中に直接文字を打ち始めた場合も自動で編集モードに入る
+
 		if !t.editing && t.currentRow >= 0 && t.currentCol >= 0 {
 			t.beginEdit(t.currentRow, t.currentCol, event.TextInputEvent().WindowID)
 			t.editRunes = nil
 			t.editCursor = 0
 		}
+
 		if t.editing {
 			te := event.TextInputEvent()
 			t.editCompText = ""
@@ -845,7 +832,6 @@ func (t *QTableWidget) HandleEvent(event *sdl.Event) bool {
 		}
 		ke := event.KeyboardEvent()
 
-		// セル編集中のキー操作
 		if t.editing {
 			if t.editCompText != "" {
 				return true
@@ -894,7 +880,6 @@ func (t *QTableWidget) HandleEvent(event *sdl.Event) bool {
 			return true
 		}
 
-		// 通常選択中のショートカット＆ナビゲーション
 		if t.rows > 0 && t.cols > 0 {
 			ctrl := (ke.Mod & sdl.KMOD_CTRL) != 0
 			shift := (ke.Mod & sdl.KMOD_SHIFT) != 0
@@ -971,8 +956,8 @@ func (t *QTableWidget) Draw(renderer *sdl.Renderer) {
 	palette := currentPalette()
 	font := t.ResolveFont()
 	vHeadW, hHeadH := t.headerOffsets()
+
 	const sbW float32 = 10.0
-	// 1. 全体背景
 	bg := palette.surface
 	if t.hasBackgroundColor {
 		bg = t.backgroundColor
@@ -985,7 +970,6 @@ func (t *QTableWidget) Draw(renderer *sdl.Renderer) {
 	dataH := max(bounds.H-hHeadH, 0)
 	prevClip, _ := renderer.ClipRect()
 
-	// 2. データセルの描画
 	if dataW > 0 && dataH > 0 {
 		renderer.SetClipRect(&sdl.Rect{
 			X: int32(dataX),
@@ -1024,7 +1008,6 @@ func (t *QTableWidget) Draw(renderer *sdl.Renderer) {
 				isActiveCell := r == t.currentRow && c == t.currentCol
 				isHovered := r == t.hoveredRow && c == t.hoveredCol
 
-				// セル背景色
 				cellBg := bg
 				if t.alternatingRows && r%2 == 1 {
 					cellBg = palette.window
@@ -1040,7 +1023,6 @@ func (t *QTableWidget) Draw(renderer *sdl.Renderer) {
 				renderer.SetDrawColor(cellBg.R, cellBg.G, cellBg.B, cellBg.A)
 				renderer.RenderFillRect(cellRect)
 
-				// グリッド線（選択範囲内は少し明るい区切り線にして境界が分かるようにする）
 				if isSelected {
 					renderer.SetDrawColor(255, 255, 255, 70)
 				} else {
@@ -1048,13 +1030,11 @@ func (t *QTableWidget) Draw(renderer *sdl.Renderer) {
 				}
 				renderer.RenderRect(cellRect)
 
-				// アクティブ起点セルの内枠強調
 				if isActiveCell {
 					renderer.SetDrawColor(selectionTextColor().R, selectionTextColor().G, selectionTextColor().B, 180)
 					renderer.RenderRect(&sdl.FRect{X: curX + 1, Y: curY + 1, W: colW - 2, H: rowH - 2})
 				}
 
-				// セル内容の描画（編集中セル vs 通常セル）
 				if t.editing && t.editRow == r && t.editCol == c {
 					t.drawEditingCell(renderer, font, *cellRect, palette)
 				} else if font != nil && item != nil && item.Text != "" {
@@ -1085,7 +1065,6 @@ func (t *QTableWidget) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 3. 水平ヘッダー（列見出し）の描画
 	if t.showHHeader && hHeadH > 0 && dataW > 0 {
 		renderer.SetClipRect(&sdl.Rect{
 			X: int32(dataX),
@@ -1110,7 +1089,7 @@ func (t *QTableWidget) Draw(renderer *sdl.Renderer) {
 			}
 			curX += colW
 		}
-		// 列境界リサイズ中のガイドライン表示
+
 		activeDiv := t.resizingCol
 		if activeDiv < 0 {
 			activeDiv = t.hoveredColDivider
@@ -1123,7 +1102,7 @@ func (t *QTableWidget) Draw(renderer *sdl.Renderer) {
 			if divX >= dataX && divX <= dataX+dataW {
 				renderer.SetClipRect(nil)
 				renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, 255)
-				// ドラッグ中はテーブル下端までガイドラインを伸ばし、ホバー中はヘッダーのみ強調
+
 				guideBottom := bounds.Y + hHeadH
 				if t.resizingCol >= 0 {
 					guideBottom = bounds.Y + bounds.H
@@ -1134,7 +1113,6 @@ func (t *QTableWidget) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 4. 垂直ヘッダー（行番号）の描画
 	if t.showVHeader && vHeadW > 0 && dataH > 0 {
 		renderer.SetClipRect(&sdl.Rect{
 			X: int32(bounds.X),
@@ -1164,7 +1142,6 @@ func (t *QTableWidget) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 左上コーナーヘッダー
 	if t.showHHeader && t.showVHeader {
 		renderer.SetClipRect(nil)
 		corner := &sdl.FRect{X: bounds.X, Y: bounds.Y, W: vHeadW, H: hHeadH}
@@ -1179,7 +1156,6 @@ func (t *QTableWidget) Draw(renderer *sdl.Renderer) {
 		renderer.SetClipRect(nil)
 	}
 
-	// 5. 縦・横スクロールバーの描画
 	vVis, vTrack, vThumb, _, hVis, hTrack, hThumb, _ := t.bothScrollBarMetrics()
 	if vVis {
 		renderer.SetDrawColor(palette.window.R, palette.window.G, palette.window.B, 255)
@@ -1201,7 +1177,6 @@ func (t *QTableWidget) Draw(renderer *sdl.Renderer) {
 		renderer.SetDrawColor(sbColor.R, sbColor.G, sbColor.B, sbColor.A)
 		renderer.RenderFillRect(&sdl.FRect{X: hThumb.X, Y: hThumb.Y + 1, W: hThumb.W, H: hThumb.H - 2})
 	}
-	// 縦横両方のバーが出ているときの右下コーナー埋め
 	if vVis && hVis {
 		renderer.SetDrawColor(palette.window.R, palette.window.G, palette.window.B, 255)
 		renderer.RenderFillRect(&sdl.FRect{
@@ -1212,7 +1187,6 @@ func (t *QTableWidget) Draw(renderer *sdl.Renderer) {
 		})
 	}
 
-	// 6. 外枠線（フォーカス時はアクセントカラー）
 	outerBorder := palette.border
 	if t.focused {
 		outerBorder = palette.accent
@@ -1275,7 +1249,6 @@ func (t *QTableWidget) drawEditingCell(renderer *sdl.Renderer, font *ttf.Font, c
 	}
 }
 
-// selectionRange は現在の選択矩形（minRow, minCol, maxRow, maxCol）を返します。
 func (t *QTableWidget) selectionRange() (r1, c1, r2, c2 int, ok bool) {
 	if t.currentRow < 0 || t.currentCol < 0 || t.rows == 0 || t.cols == 0 {
 		return 0, 0, 0, 0, false
@@ -1297,7 +1270,6 @@ func (t *QTableWidget) isCellSelected(r, c int) bool {
 	return r >= r1 && r <= r2 && c >= c1 && c <= c2
 }
 
-// copySelectionToClipboard は選択範囲のセルをタブ区切り（TSV）形式でクリップボードへコピーします。
 func (t *QTableWidget) copySelectionToClipboard() {
 	r1, c1, r2, c2, ok := t.selectionRange()
 	if !ok {
@@ -1318,7 +1290,6 @@ func (t *QTableWidget) copySelectionToClipboard() {
 	sdl.SetClipboardText(strings.Join(lines, "\n"))
 }
 
-// clearSelectionCells は選択範囲内の編集可能なセルのテキストを空にします。
 func (t *QTableWidget) clearSelectionCells() {
 	if !t.editable {
 		return
@@ -1338,7 +1309,6 @@ func (t *QTableWidget) clearSelectionCells() {
 	}
 }
 
-// pasteFromClipboard はクリップボードのテキスト（TSV / 改行区切り）を選択起点セルから貼り付けます。
 func (t *QTableWidget) pasteFromClipboard() {
 	if !t.editable || t.rows == 0 || t.cols == 0 {
 		return
@@ -1389,7 +1359,6 @@ func (t *QTableWidget) pasteFromClipboard() {
 		}
 	}
 
-	// 貼り付けた範囲全体を選択状態にする
 	t.selAnchorRow = startR
 	t.selAnchorCol = startC
 	t.currentRow = endR

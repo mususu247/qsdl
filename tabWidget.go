@@ -29,7 +29,6 @@ type qTabPage struct {
 	enabled bool
 }
 
-// QTabWidget はページをタブで切り替えるコンテナウィジェット（Tabbed View）です。
 type QTabWidget struct {
 	QBaseWidget
 	pages           []qTabPage
@@ -321,11 +320,9 @@ func (w *QTabWidget) Draw(renderer *sdl.Renderer) {
 	tabBar := w.tabBarBounds(bounds)
 	isBottom := w.tabPosition == QTabPositionBottom
 
-	// 1. タブバー背景
 	renderer.SetDrawColor(palette.window.R, palette.window.G, palette.window.B, palette.window.A)
 	renderer.RenderFillRect(&sdl.FRect{X: tabBar.X, Y: tabBar.Y, W: tabBar.W, H: tabBar.H})
 
-	// 2. ページ領域の背景と外枠
 	pageY := bounds.Y + tabHeight
 	if isBottom {
 		pageY = bounds.Y
@@ -342,7 +339,6 @@ func (w *QTabWidget) Draw(renderer *sdl.Renderer) {
 	renderer.SetDrawColor(palette.border.R, palette.border.G, palette.border.B, palette.border.A)
 	renderer.RenderRect(pageRect)
 
-	// 3. 各タブの描画
 	font := w.ResolveFont()
 	tabRects := w.tabRects(font, bounds)
 
@@ -362,7 +358,6 @@ func (w *QTabWidget) Draw(renderer *sdl.Renderer) {
 
 		w.drawRoundedTab(renderer, tabRect, tabBg, palette.window, palette.border, palette.accent, isSelected, isBottom)
 
-		// ラベル描画領域
 		labelPadLeft := float32(12)
 		labelPadRight := float32(12)
 		if w.tabsClosable {
@@ -389,7 +384,6 @@ func (w *QTabWidget) Draw(renderer *sdl.Renderer) {
 			RenderText(renderer, font, text, textX, textY, textColor)
 		}
 
-		// 閉じるボタン（×）
 		if w.tabsClosable {
 			closeRect := w.closeButtonRectFromTab(tr)
 			isCloseHover := page.enabled && index == w.hoveredCloseTab
@@ -423,7 +417,6 @@ func (w *QTabWidget) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 4. アクティブページの描画
 	if page := w.CurrentWidget(); page != nil {
 		page.Draw(renderer)
 	}

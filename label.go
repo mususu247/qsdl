@@ -7,21 +7,19 @@ import (
 	"github.com/Zyko0/go-sdl3/ttf"
 )
 
-// QAlignment は Qt の Qt::Alignment に相当する配置フラグです
 type QAlignment int
 
 const (
-	AlignLeft    QAlignment = 1 << iota // 左寄せ
-	AlignHCenter                        // 左右中央
-	AlignRight                          // 右寄せ
-	AlignTop                            // 上寄せ
-	AlignVCenter                        // 上下中央
-	AlignBottom                         // 下寄せ
+	AlignLeft QAlignment = 1 << iota
+	AlignHCenter
+	AlignRight
+	AlignTop
+	AlignVCenter
+	AlignBottom
 
 	AlignCenter = AlignHCenter | AlignVCenter
 )
 
-// QLabel は Qt の QLabel（テキスト表示ウィジェット）を再現します
 type QLabel struct {
 	QBaseWidget
 	Text      string
@@ -33,7 +31,6 @@ type QLabel struct {
 	padding        float32
 }
 
-// NewQLabel は指定したテキストを持つ QLabel を生成します
 func NewQLabel(text string) *QLabel {
 	return &QLabel{
 		Text:      text,
@@ -77,7 +74,6 @@ func (l *QLabel) Draw(renderer *sdl.Renderer) {
 		return
 	}
 
-	// 1. 背景色の描画（設定されている場合のみ）
 	if l.hasBackgroundColor {
 		renderer.SetDrawColor(l.backgroundColor.R, l.backgroundColor.G, l.backgroundColor.B, l.backgroundColor.A)
 		renderer.RenderFillRect(&sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H})
@@ -106,24 +102,21 @@ func (l *QLabel) Draw(renderer *sdl.Renderer) {
 		H: int32(innerH),
 	})
 
-	// 2. 表示する行リストの生成（改行分割および WordWrap）
 	lines := l.buildLines(font, innerW)
 	lineH := float32(font.Height())
 	lineSpacing := float32(2.0)
 	totalTextH := float32(len(lines))*lineH + float32(len(lines)-1)*lineSpacing
 
-	// 3. 垂直方向の開始Y座標の決定
 	var startY float32
 	switch {
 	case (l.Alignment & AlignTop) != 0:
 		startY = bounds.Y + l.padding
 	case (l.Alignment & AlignBottom) != 0:
 		startY = bounds.Y + bounds.H - l.padding - totalTextH
-	default: // AlignVCenter
+	default:
 		startY = bounds.Y + (bounds.H-totalTextH)/2
 	}
 
-	// 4. 各行を水平アライメントに合わせて描画
 	textColor := currentPalette().text
 	if l.hasTextColor {
 		textColor = l.textColor
@@ -140,7 +133,7 @@ func (l *QLabel) Draw(renderer *sdl.Renderer) {
 				drawX = bounds.X + (bounds.W-lineW)/2
 			case (l.Alignment & AlignRight) != 0:
 				drawX = bounds.X + bounds.W - l.padding - lineW
-			default: // AlignLeft
+			default:
 				drawX = bounds.X + l.padding
 			}
 			RenderText(renderer, font, line, drawX, curY, textColor)

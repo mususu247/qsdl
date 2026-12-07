@@ -9,7 +9,6 @@ import (
 	"github.com/Zyko0/go-sdl3/ttf"
 )
 
-// QLineWrapMode は QTextEdit の行折返しモードです。
 type QLineWrapMode int
 
 const (
@@ -20,9 +19,9 @@ const (
 )
 
 type textLineInfo struct {
-	startIdx int    // runes 配列内の開始インデックス
-	endIdx   int    // runes 配列内の終了インデックス（'\n' は含まない）
-	text     string // その行の文字列
+	startIdx int
+	endIdx   int
+	text     string
 }
 
 type scrollBarMetrics struct {
@@ -32,7 +31,6 @@ type scrollBarMetrics struct {
 	maxScrollY float32
 }
 
-// QTextEdit 構造体のフィールドにスクロールバー操作用の状態を追加
 type QTextEdit struct {
 	QBaseWidget
 	PlaceholderText string
@@ -56,11 +54,11 @@ type QTextEdit struct {
 
 	scrollX          float32
 	scrollY          float32
-	manualScroll     bool    // スクロールバーやホイール操作中はカーソル追従を一時抑制
-	draggingScroll   bool    // スクロールバーのつまみをドラッグ中か
-	scrollDragStartY float32 // ドラッグ開始時のマウスY座標
-	scrollStartVal   float32 // ドラッグ開始時の scrollY 値
-	scrollHovered    bool    // スクロールバー上にマウスがあるか
+	manualScroll     bool
+	draggingScroll   bool
+	scrollDragStartY float32
+	scrollStartVal   float32
+	scrollHovered    bool
 
 	preferredX float32
 	hasPrefX   bool
@@ -79,14 +77,12 @@ func NewQTextEdit(placeholder string) *QTextEdit {
 	}
 }
 
-// SetLineWrapMode は行折返しモードを指定します。
 func (te *QTextEdit) SetLineWrapMode(mode QLineWrapMode) {
 	te.lineWrapMode = mode
 	te.scrollX = 0
 	te.manualScroll = false
 }
 
-// SetLineWrapColumnOrWidth は固定幅・固定列数モードで使用する幅を指定します。
 func (te *QTextEdit) SetLineWrapColumnOrWidth(width int) {
 	te.lineWrapWidth = width
 	te.scrollX = 0
@@ -115,7 +111,6 @@ func (te *QTextEdit) ToPlainText() string {
 }
 
 func (te *QTextEdit) SetPlainText(text string) {
-	// 改行コードを \n に統一
 	normalized := strings.ReplaceAll(text, "\r\n", "\n")
 	normalized = strings.ReplaceAll(normalized, "\r", "\n")
 	te.runes = []rune(normalized)
@@ -129,7 +124,6 @@ func (te *QTextEdit) SetPlainText(text string) {
 	te.TextChanged.Emit(te.ToPlainText())
 }
 
-// SetMaxLength は入力可能な文字数の上限を指定します。
 func (te *QTextEdit) SetMaxLength(maxLength int16) {
 	if maxLength < 0 {
 		maxLength = 0
@@ -151,7 +145,6 @@ func (te *QTextEdit) SetMaxLength(maxLength int16) {
 	}
 }
 
-// SetReadOnly はテキストの編集可否を切り替えます。
 func (te *QTextEdit) SetReadOnly(readOnly bool) {
 	te.ReadOnly = readOnly
 	if readOnly {
@@ -271,7 +264,6 @@ func (te *QTextEdit) insertRunesAtCursor(ins []rune) {
 	te.TextChanged.Emit(te.ToPlainText())
 }
 
-// buildLineInfos は改行と表示幅に基づく行情報リストを返します。
 func (te *QTextEdit) buildLineInfos(font *ttf.Font, wrapWidth float32) []textLineInfo {
 	var lines []textLineInfo
 	appendLine := func(start, end int) {
@@ -329,7 +321,6 @@ func (te *QTextEdit) buildLineInfos(font *ttf.Font, wrapWidth float32) []textLin
 	return lines
 }
 
-// locateCursorLine は指定したインデックスが何行目の何文字目にあるかを返します
 func locateCursorLine(lines []textLineInfo, pos int) (lineIdx int, colRuneIdx int) {
 	for i := 1; i < len(lines); i++ {
 		if pos == lines[i].startIdx && lines[i-1].endIdx == pos {
@@ -364,7 +355,6 @@ func (te *QTextEdit) HandleEvent(event *sdl.Event) bool {
 		te.hovered = bounds.Contains(me.X, me.Y)
 		te.scrollHovered = sb.visible && sb.trackRect.Contains(me.X, me.Y)
 
-		// 1. スクロールバーのつまみドラッグ中
 		if te.draggingScroll && sb.visible {
 			movableTrackH := sb.trackRect.H - sb.thumbRect.H
 			if movableTrackH > 0 {
@@ -382,7 +372,6 @@ func (te *QTextEdit) HandleEvent(event *sdl.Event) bool {
 			return true
 		}
 
-		// 2. テキスト範囲選択ドラッグ中
 		if te.draggingText && te.focused && te.editingText == "" {
 			te.cursorPos = te.findClosestCursorPos2D(font, bounds, padX, padY, wrapWidth, me.X, me.Y)
 			te.hasPrefX = false
@@ -394,18 +383,15 @@ func (te *QTextEdit) HandleEvent(event *sdl.Event) bool {
 	case sdl.EVENT_MOUSE_BUTTON_DOWN:
 		be := event.MouseButtonEvent()
 		if be.Button == uint8(sdl.BUTTON_LEFT) {
-			// スクロールバー領域のクリック判定を最優先で行う
 			if sb.visible && sb.trackRect.Contains(be.X, be.Y) {
 				if !te.focused {
 					te.SetFocus(true, be.WindowID)
 				}
 				if sb.thumbRect.Contains(be.X, be.Y) {
-					// つまみ自体を掴んだ場合
 					te.draggingScroll = true
 					te.scrollDragStartY = be.Y
 					te.scrollStartVal = te.scrollY
 				} else {
-					// トラックの空き領域をクリックした場合はクリック位置へジャンプしてそのままドラッグ可能にする
 					movableTrackH := sb.trackRect.H - sb.thumbRect.H
 					if movableTrackH > 0 {
 						targetThumbTop := be.Y - sb.thumbRect.H/2 - sb.trackRect.Y
@@ -485,7 +471,6 @@ func (te *QTextEdit) HandleEvent(event *sdl.Event) bool {
 		return false
 	}
 
-	// キーボード・文字入力時は再びカーソル位置へ自動追従させる
 	switch event.Type {
 	case sdl.EVENT_TEXT_EDITING:
 		if te.ReadOnly {
@@ -722,7 +707,7 @@ func (te *QTextEdit) Draw(renderer *sdl.Renderer) {
 	}
 	palette := currentPalette()
 	rect := &sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H}
-	// 1. 背景色
+
 	background := palette.disabledSurface
 	if te.Enabled {
 		background = palette.surface
@@ -732,7 +717,7 @@ func (te *QTextEdit) Draw(renderer *sdl.Renderer) {
 	}
 	renderer.SetDrawColor(background.R, background.G, background.B, background.A)
 	renderer.RenderFillRect(rect)
-	// 2. 枠線（フォーカス時は Qt ブルー）
+
 	if te.focused && te.Enabled {
 		renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, palette.accent.A)
 		renderer.RenderRect(rect)
@@ -764,8 +749,6 @@ func (te *QTextEdit) Draw(renderer *sdl.Renderer) {
 	lines := te.buildLineInfos(font, te.lineWrapAvailableWidth(font, innerW))
 	curLineIdx, curCol := locateCursorLine(lines, te.cursorPos)
 
-	// 3. カーソル位置に基づく縦・横スクロール追従
-	// 3. カーソル位置に基づく縦・横スクロール追従
 	curLineRunes := []rune(lines[curLineIdx].text)
 	beforeWidth, _ := MeasureText(font, string(curLineRunes[:curCol]))
 	editingWidth, _ := MeasureText(font, te.editingText)
@@ -811,7 +794,7 @@ func (te *QTextEdit) Draw(renderer *sdl.Renderer) {
 
 	baseX := bounds.X + padX - te.scrollX
 	baseY := bounds.Y + padY - te.scrollY
-	// プレースホルダー表示
+
 	if len(te.runes) == 0 && te.editingText == "" && !te.focused {
 		RenderText(renderer, font, te.PlaceholderText, baseX, baseY, palette.placeholder)
 		restoreClip(renderer, prevClip)
@@ -829,16 +812,13 @@ func (te *QTextEdit) Draw(renderer *sdl.Renderer) {
 
 	var imeAreaX, imeAreaY float32
 	var cursorOffsetPx int32
-	// 4. 各行の描画
 	for idx, line := range lines {
 		lineY := baseY + float32(idx)*lineStep
 
-		// 画面外の行は描画をスキップして高速化
 		if lineY+lineStep < bounds.Y || lineY > bounds.Y+bounds.H {
 			continue
 		}
 
-		// 選択範囲がある行の描画（選択部分だけ青背景＋反転文字色）
 		if hasSel && selE > line.startIdx && selS <= line.endIdx && te.editingText == "" {
 			lineRunes := []rune(line.text)
 			sCol := clampInt(selS-line.startIdx, 0, len(lineRunes))
@@ -852,7 +832,7 @@ func (te *QTextEdit) Draw(renderer *sdl.Renderer) {
 			selW, _ := MeasureText(font, selStr)
 			bgW := selW
 			if selE > line.endIdx {
-				bgW += 8.0 // 改行自体も選択されている場合は行末に幅を足す
+				bgW += 8.0
 			}
 
 			renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, 255)
@@ -867,7 +847,6 @@ func (te *QTextEdit) Draw(renderer *sdl.Renderer) {
 			RenderText(renderer, font, selStr, baseX+preW, lineY, selectionTextColor())
 			RenderText(renderer, font, postStr, baseX+preW+selW, lineY, textColor)
 
-			// この行にカーソルがある場合は点滅カーソルも重ねて描画
 			if idx == curLineIdx && te.focused && !te.ReadOnly && (sdl.Ticks()/500)%2 == 0 {
 				caretX := baseX + beforeWidth
 				renderer.SetDrawColor(palette.text.R, palette.text.G, palette.text.B, 255)
@@ -877,12 +856,10 @@ func (te *QTextEdit) Draw(renderer *sdl.Renderer) {
 		}
 
 		if idx != curLineIdx {
-			// カーソルがない通常行はそのまま1行描画
 			RenderText(renderer, font, line.text, baseX, lineY, textColor)
 			continue
 		}
 
-		// カーソルがある行：前・変換中（またはカーソル）・後の3分割描画
 		lineRunes := []rune(line.text)
 		beforeStr := string(lineRunes[:curCol])
 		afterStr := string(lineRunes[curCol:])
@@ -922,7 +899,6 @@ func (te *QTextEdit) Draw(renderer *sdl.Renderer) {
 	}
 	restoreClip(renderer, prevClip)
 
-	// 5. 縦スクロールバーの描画（コンテンツが枠を超えた場合）
 	if totalContentH > innerH {
 		sbX := bounds.X + bounds.W - scrollBarW - 2
 		sbTrackY := bounds.Y + 4
@@ -941,7 +917,6 @@ func (te *QTextEdit) Draw(renderer *sdl.Renderer) {
 		})
 	}
 
-	// 6. OSのIME変換候補ウィンドウ位置の同期
 	if te.focused && te.Enabled && !te.ReadOnly {
 		imeX := math.Max(float64(bounds.X+padX), float64(imeAreaX))
 		area := &sdl.Rect{

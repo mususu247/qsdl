@@ -6,22 +6,20 @@ import (
 	"github.com/Zyko0/go-sdl3/sdl"
 )
 
-// QGraphicsItemFlag は図形アイテムの操作可否フラグです。
 type QGraphicsItemFlag uint32
 
 const (
-	ItemIsMovable    QGraphicsItemFlag = 1 << iota // マウスドラッグで移動可能
-	ItemIsSelectable                               // クリックで選択可能
+	ItemIsMovable QGraphicsItemFlag = 1 << iota
+	ItemIsSelectable
 )
 
-// QGraphicsItem は QGraphicsScene 上に配置できる2D図形の共通インターフェースです。
 type QGraphicsItem interface {
 	Pos() (x, y float32)
 	SetPos(x, y float32)
 	BoundingRect() QRect
 	Flags() QGraphicsItemFlag
 	SetFlags(flags QGraphicsItemFlag)
-	SetFlag(flag QGraphicsItemFlag, enabled bool) // ← 追加
+	SetFlag(flag QGraphicsItemFlag, enabled bool)
 	IsSelected() bool
 	SetSelected(selected bool)
 	ZValue() float32
@@ -46,7 +44,6 @@ func (l *QGraphicsLineItem) SetPos(x, y float32) {
 	l.Y2 += dy
 }
 
-// QBaseGraphicsItem は全図形アイテムの共通基盤です。
 type QBaseGraphicsItem struct {
 	x, y     float32
 	flags    QGraphicsItemFlag
@@ -63,7 +60,6 @@ func (b *QBaseGraphicsItem) SetSelected(sel bool)         { b.selected = sel }
 func (b *QBaseGraphicsItem) ZValue() float32              { return b.zValue }
 func (b *QBaseGraphicsItem) SetZValue(z float32)          { b.zValue = z }
 
-// QGraphicsRectItem は矩形アイテム（角丸にも対応）です。
 type QGraphicsRectItem struct {
 	QBaseGraphicsItem
 	W, H      float32
@@ -110,7 +106,6 @@ func (r *QGraphicsRectItem) Paint(renderer *sdl.Renderer, view *QGraphicsView) {
 	renderer.SetDrawBlendMode(prevMode)
 }
 
-// QGraphicsEllipseItem は楕円・円アイテム（外接矩形 x, y, w, h で指定）です。
 type QGraphicsEllipseItem struct {
 	QBaseGraphicsItem
 	W, H      float32
@@ -173,7 +168,6 @@ func (e *QGraphicsEllipseItem) Paint(renderer *sdl.Renderer, view *QGraphicsView
 	renderer.SetDrawBlendMode(prevMode)
 }
 
-// QGraphicsLineItem は2点間を結ぶ線分アイテムです。
 type QGraphicsLineItem struct {
 	QBaseGraphicsItem
 	X2, Y2   float32
@@ -210,7 +204,6 @@ func (l *QGraphicsLineItem) Paint(renderer *sdl.Renderer, view *QGraphicsView) {
 	}
 }
 
-// QGraphicsTextItem はシーン座標上に文字列を配置するアイテムです。
 type QGraphicsTextItem struct {
 	QBaseGraphicsItem
 	Text      string
@@ -243,7 +236,6 @@ func (t *QGraphicsTextItem) Paint(renderer *sdl.Renderer, view *QGraphicsView) {
 	RenderText(renderer, font, t.Text, sx, sy, col)
 }
 
-// QGraphicsScene は複数の QGraphicsItem を管理する2D空間モデルです。
 type QGraphicsScene struct {
 	items            []QGraphicsItem
 	SceneRect        QRect
@@ -329,7 +321,6 @@ func (s *QGraphicsScene) SelectedItems() []QGraphicsItem {
 }
 
 func (s *QGraphicsScene) itemAt(sx, sy float32) QGraphicsItem {
-	// 後から追加された（手前の）アイテムを優先してヒット判定
 	for i := len(s.items) - 1; i >= 0; i-- {
 		it := s.items[i]
 		ix, iy := it.Pos()
@@ -342,7 +333,6 @@ func (s *QGraphicsScene) itemAt(sx, sy float32) QGraphicsItem {
 	return nil
 }
 
-// QGraphicsView は QGraphicsScene をズーム・パン付きで表示するキャンバスウィジェットです。
 type QGraphicsView struct {
 	QBaseWidget
 	scene       *QGraphicsScene
@@ -362,7 +352,6 @@ type QGraphicsView struct {
 	moveOffsetX float32
 	moveOffsetY float32
 
-	// 縦・横スクロールバー状態
 	draggingVScroll   bool
 	vScrollDragStartY float32
 	vScrollStartPanY  float32
@@ -460,7 +449,6 @@ func (v *QGraphicsView) HandleEvent(event *sdl.Event) bool {
 		v.focused = true
 
 		if be.Button == uint8(sdl.BUTTON_LEFT) {
-			// 縦スクロールバー操作
 			if vVis && vTrack.Contains(be.X, be.Y) {
 				if vThumb.Contains(be.X, be.Y) {
 					v.draggingVScroll = true
@@ -476,7 +464,6 @@ func (v *QGraphicsView) HandleEvent(event *sdl.Event) bool {
 				return true
 			}
 
-			// 横スクロールバー操作
 			if hVis && hTrack.Contains(be.X, be.Y) {
 				if hThumb.Contains(be.X, be.Y) {
 					v.draggingHScroll = true
@@ -539,7 +526,6 @@ func (v *QGraphicsView) HandleEvent(event *sdl.Event) bool {
 		if bounds.Contains(we.MouseX, we.MouseY) {
 			mod := sdl.GetModState()
 			if (mod & sdl.KMOD_CTRL) != 0 {
-				// Ctrl+ホイールでカーソル中心ズーム
 				beforeSX, beforeSY := v.screenToScene(we.MouseX, we.MouseY)
 				factor := float32(1.12)
 				if we.Y < 0 {
@@ -549,10 +535,8 @@ func (v *QGraphicsView) HandleEvent(event *sdl.Event) bool {
 				v.panX = (we.MouseX - bounds.X) - beforeSX*v.zoom
 				v.panY = (we.MouseY - bounds.Y) - beforeSY*v.zoom
 			} else if (mod & sdl.KMOD_SHIFT) != 0 {
-				// Shift+ホイールで横スクロール
 				v.panX = clampFloat32(v.panX+we.Y*40, minPanX, maxPanX)
 			} else {
-				// 通常ホイールで縦・横スクロール
 				v.panY = clampFloat32(v.panY+we.Y*40, minPanY, maxPanY)
 				v.panX = clampFloat32(v.panX-we.X*40, minPanX, maxPanX)
 			}
@@ -600,7 +584,6 @@ func (v *QGraphicsView) Draw(renderer *sdl.Renderer) {
 	}
 	palette := currentPalette()
 
-	// 1. キャンバス背景
 	bg := palette.surface
 	if v.hasBackgroundColor {
 		bg = v.backgroundColor
@@ -616,7 +599,6 @@ func (v *QGraphicsView) Draw(renderer *sdl.Renderer) {
 		H: int32(max(bounds.H-2, 0)),
 	})
 
-	// 2. 方眼グリッド描画（GridVisible 時）
 	if v.GridVisible && v.GridStep > 4 {
 		stepPx := v.GridStep * v.zoom
 		if stepPx >= 6 {
@@ -636,7 +618,6 @@ func (v *QGraphicsView) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 3. シーン上の全アイテム描画と選択バウンディングボックス
 	if v.scene != nil {
 		for _, it := range v.scene.items {
 			it.Paint(renderer, v)
@@ -662,10 +643,7 @@ func (v *QGraphicsView) Draw(renderer *sdl.Renderer) {
 		H: int32(max(vp.H, 0)),
 	})
 
-	// （既存の 2. 方眼グリッド描画 〜 3. シーン上の全アイテム描画）
-
 	restoreClip(renderer, prevClip)
-	// 4. 縦・横スクロールバー描画
 	if vVis {
 		renderer.SetDrawColor(palette.window.R, palette.window.G, palette.window.B, 255)
 		renderer.RenderFillRect(&sdl.FRect{X: vTrack.X, Y: vTrack.Y, W: vTrack.W, H: vTrack.H})
@@ -691,7 +669,6 @@ func (v *QGraphicsView) Draw(renderer *sdl.Renderer) {
 		renderer.RenderFillRect(&sdl.FRect{X: vTrack.X, Y: hTrack.Y, W: vTrack.W, H: hTrack.H})
 	}
 
-	// 4. 外枠線
 	border := palette.border
 	if v.focused {
 		border = palette.accent
@@ -704,7 +681,6 @@ func (s *QGraphicsScene) SetSceneRect(r QRect) {
 	s.HasSceneRect = true
 }
 
-// effectiveSceneRect は SceneRect が設定されていればそれを、未設定なら全アイテムの外接矩形（最低 800x600）を返します。
 func (s *QGraphicsScene) effectiveSceneRect() QRect {
 	if s == nil {
 		return QRect{X: 0, Y: 0, W: 800, H: 600}
@@ -768,7 +744,6 @@ func (v *QGraphicsView) scrollBarMetrics() (
 
 	vp = QRect{X: bounds.X + borderPad, Y: bounds.Y + borderPad, W: viewW, H: viewH}
 
-	// panX/panY の可動範囲（シーン左端がビュー左端に来るときが maxPan、右端が来るときが minPan）
 	maxPanX = -sr.X * v.zoom
 	minPanX = viewW - (sr.X+sr.W)*v.zoom
 	if minPanX > maxPanX {

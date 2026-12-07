@@ -4,17 +4,16 @@ import (
 	"github.com/Zyko0/go-sdl3/sdl"
 )
 
-// QSplitter は Qt の QSplitter（ドラッグでサイズ変更可能な分割コンテナ）を再現します
 type QSplitter struct {
 	QBaseWidget
 	orientation QLayoutDirection
 	widgets     []QWidget
-	sizes       []float32 // 各ペインの現在の幅（または高さ）
+	sizes       []float32
 	handleWidth float32
 	MinPaneSize float32
 
-	hoveredHandle  int // ホバー中のハンドル番号（-1 = なし）
-	draggingHandle int // ドラッグ中のハンドル番号（-1 = なし）
+	hoveredHandle  int
+	draggingHandle int
 	dragStartPos   float32
 	dragStartSizeA float32
 	dragStartSizeB float32
@@ -24,11 +23,9 @@ type QSplitter struct {
 	cursorDefault *sdl.Cursor
 	cursorActive  bool
 
-	// シグナル（ハンドル位置が動いたときに発火）
 	SplitterMoved QSignal[struct{}]
 }
 
-// NewQSplitter は指定した方向（QDirectionHorizontal / QDirectionVertical）の QSplitter を生成します
 func NewQSplitter(orientation QLayoutDirection) *QSplitter {
 	cEW, _ := sdl.CreateSystemCursor(sdl.SYSTEM_CURSOR_EW_RESIZE)
 	cNS, _ := sdl.CreateSystemCursor(sdl.SYSTEM_CURSOR_NS_RESIZE)
@@ -46,12 +43,10 @@ func NewQSplitter(orientation QLayoutDirection) *QSplitter {
 	}
 }
 
-// AddWidget はスプリッターにウィジェットを追加します
 func (s *QSplitter) AddWidget(w QWidget) {
 	s.widgets = append(s.widgets, w)
 	s.AddChild(w)
 
-	// 均等割りで初期サイズを再配分
 	b := s.GetBounds()
 	totalAvail := s.totalAvailableSpace(b)
 	count := len(s.widgets)
@@ -65,7 +60,6 @@ func (s *QSplitter) AddWidget(w QWidget) {
 	s.updateLayout()
 }
 
-// SetSizes は各ペインのサイズ比率（またはピクセル値）を指定します（Qtの setSizes に相当）
 func (s *QSplitter) SetSizes(weights []float32) {
 	if len(weights) != len(s.widgets) || len(weights) == 0 {
 		return
@@ -83,7 +77,6 @@ func (s *QSplitter) SetSizes(weights []float32) {
 	b := s.GetBounds()
 	totalAvail := s.totalAvailableSpace(b)
 	if totalAvail <= 0 {
-		// まだBoundsが確定していない場合は比率そのものを保持しておく
 		s.sizes = append([]float32(nil), weights...)
 		return
 	}
@@ -137,7 +130,6 @@ func (s *QSplitter) SetBounds(r QRect) {
 	newAvail := s.totalAvailableSpace(r)
 	oldAvail := s.totalAvailableSpace(oldBounds)
 
-	// 既存サイズ配列の合計から比率を維持して新サイズにスケーリング
 	var currentSum float32
 	for _, sz := range s.sizes {
 		currentSum += sz
@@ -192,7 +184,6 @@ func (s *QSplitter) updateLayout() {
 	}
 }
 
-// handleRect は i 番目（i と i+1 の間）のハンドルの矩形を返します
 func (s *QSplitter) handleRect(idx int) QRect {
 	b := s.GetBounds()
 	if s.orientation == QDirectionHorizontal {
@@ -240,7 +231,6 @@ func (s *QSplitter) HandleEvent(event *sdl.Event) bool {
 	case sdl.EVENT_MOUSE_MOTION:
 		me := event.MouseMotionEvent()
 
-		// 1. ハンドルをドラッグ中の場合
 		if s.draggingHandle >= 0 && s.draggingHandle < handleCount {
 			idx := s.draggingHandle
 			var curPos float32
@@ -274,11 +264,9 @@ func (s *QSplitter) HandleEvent(event *sdl.Event) bool {
 			return true
 		}
 
-		// 2. ハンドルのホバー判定
 		s.hoveredHandle = -1
 		for i := 0; i < handleCount; i++ {
 			hr := s.handleRect(i)
-			// 掴みやすいよう判定幅を左右（上下）に 2px ずつ広げる
 			hitRect := hr
 			if s.orientation == QDirectionHorizontal {
 				hitRect.X -= 2
@@ -318,18 +306,15 @@ func (s *QSplitter) HandleEvent(event *sdl.Event) bool {
 		}
 	}
 
-	// ハンドル以外のイベントは子ウィジェットへ転送
 	return s.QBaseWidget.HandleEvent(event)
 }
 
 func (s *QSplitter) Draw(renderer *sdl.Renderer) {
 	palette := currentPalette()
-	// 1. 子ウィジェットを描画
 	for _, w := range s.widgets {
 		w.Draw(renderer)
 	}
 
-	// 2. 分割ハンドル（境界線と中央のグリップドット）を描画
 	handleCount := len(s.widgets) - 1
 	for i := 0; i < handleCount; i++ {
 		hr := s.handleRect(i)
@@ -347,7 +332,6 @@ func (s *QSplitter) Draw(renderer *sdl.Renderer) {
 		renderer.SetDrawColor(handleColor.R, handleColor.G, handleColor.B, handleColor.A)
 		renderer.RenderFillRect(rect)
 
-		// ハンドル中央にQt風のグリップ（3つの小さな点）を描画
 		renderer.SetDrawColor(palette.disabledText.R, palette.disabledText.G, palette.disabledText.B, palette.disabledText.A)
 		if s.draggingHandle == i {
 			renderer.SetDrawColor(palette.surface.R, palette.surface.G, palette.surface.B, palette.surface.A)

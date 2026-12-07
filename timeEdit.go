@@ -25,7 +25,6 @@ type timeSectionLayout struct {
 
 const timeEditStepBtnW float32 = 22
 
-// QTimeEdit は時刻（時・分・秒）をセクション操作および上下ボタンで編集するウィジェットです。
 type QTimeEdit struct {
 	QBaseWidget
 	Enabled        bool
@@ -41,8 +40,7 @@ type QTimeEdit struct {
 	digitBuffer int
 	digitCount  int
 
-	// 上下ボタン状態と長押しリピート
-	hoveredBtn     int // 0:なし, 1:上, -1:下
+	hoveredBtn     int
 	pressedBtn     int
 	pressStartTick uint64
 	lastRepeatTick uint64
@@ -155,7 +153,6 @@ func (te *QTimeEdit) stepButtonRects(bounds QRect) (upRect, downRect QRect) {
 	return upRect, downRect
 }
 
-// sectionLayouts は現在のフォントサイズに基づいて、時・分・秒の正確な描画X座標と幅を算出します。
 func (te *QTimeEdit) sectionLayouts(bounds QRect) []timeSectionLayout {
 	font := te.ResolveFont()
 
@@ -279,7 +276,6 @@ func (te *QTimeEdit) HandleEvent(event *sdl.Event) bool {
 				return true
 			}
 
-			// テキスト領域のクリック位置から時・分・秒セクションを判定
 			layouts := te.sectionLayouts(bounds)
 			for i, item := range layouts {
 				rightEdge := item.x + item.w + 4
@@ -360,7 +356,6 @@ func (te *QTimeEdit) Draw(renderer *sdl.Renderer) {
 		return
 	}
 
-	// 長押し連続リピート（350ms経過後、70ms間隔で増減）
 	if te.Enabled && !te.ReadOnly && te.pressedBtn != 0 {
 		now := sdl.Ticks()
 		if now-te.pressStartTick >= 350 && now-te.lastRepeatTick >= 70 {
@@ -372,7 +367,6 @@ func (te *QTimeEdit) Draw(renderer *sdl.Renderer) {
 	palette := currentPalette()
 	rect := &sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H}
 
-	// 1. 背景
 	bg := palette.surface
 	if !te.Enabled {
 		bg = palette.disabledSurface
@@ -383,7 +377,6 @@ func (te *QTimeEdit) Draw(renderer *sdl.Renderer) {
 	renderer.SetDrawColor(bg.R, bg.G, bg.B, bg.A)
 	renderer.RenderFillRect(rect)
 
-	// 2. 右側の上下ステップボタン描画
 	upRect, downRect := te.stepButtonRects(bounds)
 	canEdit := te.Enabled && !te.ReadOnly
 
@@ -394,7 +387,6 @@ func (te *QTimeEdit) Draw(renderer *sdl.Renderer) {
 	renderer.RenderLine(upRect.X, bounds.Y+1, upRect.X, bounds.Y+bounds.H-2)
 	renderer.RenderLine(upRect.X, downRect.Y, upRect.X+upRect.W, downRect.Y)
 
-	// 3. 時 / 分 / 秒 セクションテキスト描画
 	if font := te.ResolveFont(); font != nil {
 		const padX float32 = 10
 		availW := max(upRect.X-(bounds.X+padX)-4, 0)
@@ -438,7 +430,6 @@ func (te *QTimeEdit) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 4. 外枠線
 	if te.focused && te.Enabled {
 		renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, palette.accent.A)
 		renderer.RenderRect(rect)

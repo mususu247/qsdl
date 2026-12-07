@@ -20,7 +20,6 @@ type toolBarEntry struct {
 	bounds    QRect
 }
 
-// QToolBar は QAction や任意のウィジェットを水平に並べるツールバーです。
 type QToolBar struct {
 	QBaseWidget
 	Title       string
@@ -41,14 +40,12 @@ func NewQToolBar(title string) *QToolBar {
 	}
 }
 
-// AddAction は新しいアクションボタンをツールバーに追加して返します。
 func (tb *QToolBar) AddAction(text string) *QAction {
 	act := NewQAction(text)
 	tb.AddActionObject(act)
 	return act
 }
 
-// AddActionObject は既存の QAction（メニューと共有可能）をツールバーに追加します。
 func (tb *QToolBar) AddActionObject(action *QAction) *QAction {
 	if action == nil {
 		return nil
@@ -58,13 +55,11 @@ func (tb *QToolBar) AddActionObject(action *QAction) *QAction {
 	return action
 }
 
-// AddSeparator はツールボタン間の縦区切り線を追加します。
 func (tb *QToolBar) AddSeparator() {
 	tb.entries = append(tb.entries, toolBarEntry{separator: true})
 	tb.updateItemBounds()
 }
 
-// AddWidget は QComboBox や QLineEdit などの任意ウィジェットをツールバー内に埋め込みます。
 func (tb *QToolBar) AddWidget(w QWidget) {
 	if w == nil {
 		return
@@ -156,7 +151,6 @@ func (tb *QToolBar) actionIndexAt(px, py float32) int {
 func (tb *QToolBar) HandleEvent(event *sdl.Event) bool {
 	tb.updateItemBounds()
 
-	// 埋め込まれた子ウィジェット（QComboBox / QLineEdit 等）へ優先転送
 	for i := len(tb.children) - 1; i >= 0; i-- {
 		if tb.children[i].HandleEvent(event) {
 			return true
@@ -206,7 +200,6 @@ func (tb *QToolBar) Draw(renderer *sdl.Renderer) {
 	tb.updateItemBounds()
 	palette := currentPalette()
 
-	// 1. ツールバー背景と下端区切り線
 	bg := palette.menu
 	if tb.hasBackgroundColor {
 		bg = tb.backgroundColor
@@ -214,7 +207,6 @@ func (tb *QToolBar) Draw(renderer *sdl.Renderer) {
 	renderer.SetDrawColor(bg.R, bg.G, bg.B, bg.A)
 	renderer.RenderFillRect(&sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H})
 
-	// 上端に微細な光沢ハイライト、下端に境界線
 	hl := palette.buttonHighlight
 	renderer.SetDrawColor(hl.R, hl.G, hl.B, hl.A)
 	renderer.RenderLine(bounds.X, bounds.Y, bounds.X+bounds.W, bounds.Y)
@@ -231,7 +223,6 @@ func (tb *QToolBar) Draw(renderer *sdl.Renderer) {
 		H: int32(max(bounds.H-2, 0)),
 	})
 
-	// 2. ツールボタン・区切り線の描画
 	for i, ent := range tb.entries {
 		if ent.separator {
 			cx := ent.bounds.X + ent.bounds.W/2
@@ -275,7 +266,6 @@ func (tb *QToolBar) Draw(renderer *sdl.Renderer) {
 
 			padLeft := float32(10)
 			if act.Checkable {
-				// チェック可能アクションには左端に小さなインジケータードットを表示
 				dotCol := palette.border
 				if isChecked {
 					dotCol = palette.accent
@@ -298,8 +288,6 @@ func (tb *QToolBar) Draw(renderer *sdl.Renderer) {
 	}
 
 	restoreClip(renderer, prevClip)
-
-	// 3. 埋め込まれた子ウィジェット描画
 	for _, child := range tb.children {
 		child.Draw(renderer)
 	}

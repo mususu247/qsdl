@@ -8,7 +8,6 @@ type contentSizeProvider interface {
 	contentPreferredSize() (float32, float32)
 }
 
-// QScrollArea は任意のウィジェットやレイアウトをスクロール表示できる汎用コンテナです。
 type QScrollArea struct {
 	QBaseWidget
 	widget          QWidget
@@ -38,7 +37,6 @@ func NewQScrollArea() *QScrollArea {
 	}
 }
 
-// SetWidget はスクロール領域に表示する子ウィジェット（またはレイアウト）を設定します。
 func (s *QScrollArea) SetWidget(w QWidget) {
 	s.widget = w
 	s.children = nil
@@ -61,7 +59,6 @@ func (s *QScrollArea) TakeWidget() QWidget {
 	return w
 }
 
-// SetWidgetResizable はビューポートよりコンテンツが小さい場合に自動で引き伸ばすか設定します（Qtの setWidgetResizable に相当）。
 func (s *QScrollArea) SetWidgetResizable(resizable bool) {
 	s.widgetResizable = resizable
 	s.updateContentGeometry()
@@ -71,7 +68,6 @@ func (s *QScrollArea) WidgetResizable() bool {
 	return s.widgetResizable
 }
 
-// SetContentSize は内包ウィジェットの仮想コンテンツサイズ（幅・高さ）を明示的に指定します。
 func (s *QScrollArea) SetContentSize(w, h float32) {
 	s.contentW = max(w, 0)
 	s.contentH = max(h, 0)
@@ -318,7 +314,6 @@ func (s *QScrollArea) HandleEvent(event *sdl.Event) bool {
 	case sdl.EVENT_MOUSE_WHEEL:
 		we := event.MouseWheelEvent()
 		if bounds.Contains(we.MouseX, we.MouseY) || s.focused {
-			// まず内包ウィジェット自体がホイールを消費するか確認（例：中のTextEditやComboBox等）
 			if s.widget != nil && vp.Contains(we.MouseX, we.MouseY) && s.widget.HandleEvent(event) {
 				return true
 			}
@@ -347,7 +342,6 @@ func (s *QScrollArea) Draw(renderer *sdl.Renderer) {
 	}
 	palette := currentPalette()
 
-	// 1. 背景塗りつぶし
 	bg := palette.window
 	if s.hasBackgroundColor {
 		bg = s.backgroundColor
@@ -357,7 +351,6 @@ func (s *QScrollArea) Draw(renderer *sdl.Renderer) {
 
 	vVis, vTrack, vThumb, _, hVis, hTrack, hThumb, _, vp := s.scrollBarMetrics()
 
-	// 2. 内包ウィジェットをビューポート領域でクリッピングして描画
 	if s.widget != nil && vp.W > 0 && vp.H > 0 {
 		prevClip, _ := renderer.ClipRect()
 		renderer.SetClipRect(&sdl.Rect{
@@ -370,7 +363,6 @@ func (s *QScrollArea) Draw(renderer *sdl.Renderer) {
 		restoreClip(renderer, prevClip)
 	}
 
-	// 3. 縦・横スクロールバーの描画
 	if vVis {
 		renderer.SetDrawColor(palette.window.R, palette.window.G, palette.window.B, 255)
 		renderer.RenderFillRect(&sdl.FRect{X: vTrack.X, Y: vTrack.Y, W: vTrack.W, H: vTrack.H})
@@ -398,7 +390,6 @@ func (s *QScrollArea) Draw(renderer *sdl.Renderer) {
 		renderer.RenderFillRect(&sdl.FRect{X: vTrack.X, Y: hTrack.Y, W: vTrack.W, H: hTrack.H})
 	}
 
-	// 4. 外枠線
 	border := palette.border
 	if s.focused {
 		border = palette.accent

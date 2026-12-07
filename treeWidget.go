@@ -2,7 +2,6 @@ package qsdl
 
 import "github.com/Zyko0/go-sdl3/sdl"
 
-// QTreeWidgetItem は複数列のデータを保持できるツリーノードです。
 type QTreeWidgetItem struct {
 	texts      []string
 	alignments []QAlignment
@@ -18,7 +17,6 @@ type QTreeWidgetItem struct {
 	textColor    sdl.Color
 }
 
-// NewQTreeWidgetItem は1つ以上の列テキストを指定してノードを生成します。
 func NewQTreeWidgetItem(texts ...string) *QTreeWidgetItem {
 	tCopy := append([]string(nil), texts...)
 	if len(tCopy) == 0 {
@@ -107,7 +105,6 @@ type visibleTreeRow struct {
 	ancestors   []bool
 }
 
-// QTreeWidget は Qt6 Fusion スタイルの複数列ツリーウィジェットです。
 type QTreeWidget struct {
 	QBaseWidget
 	cols            int
@@ -132,7 +129,6 @@ type QTreeWidget struct {
 	scrollStartVal   float32
 	scrollHovered    bool
 
-	// 列幅リサイズ状態
 	hoveredColDivider  int
 	resizingCol        int
 	resizeStartX       float32
@@ -331,7 +327,6 @@ func (t *QTreeWidget) currentHeaderHeight() float32 {
 	return t.headerHeight
 }
 
-// resolvedColumnWidths は各列の実際の描画幅を返します（最終列は残り幅いっぱいに広げる）
 func (t *QTreeWidget) resolvedColumnWidths(innerW float32) []float32 {
 	widths := make([]float32, t.cols)
 	var sumPrev float32
@@ -358,7 +353,6 @@ func (t *QTreeWidget) headerColDividerAt(px, py float32) int {
 	}
 	const hitHalfW float32 = 4.0
 	curX := bounds.X + 1
-	// 最終列の右端はリサイズ対象外とする
 	for c := 0; c < t.cols-1; c++ {
 		divX := curX + t.colWidths[c]
 		if px >= divX-hitHalfW && px <= divX+hitHalfW {
@@ -697,7 +691,6 @@ func (t *QTreeWidget) Draw(renderer *sdl.Renderer) {
 	font := t.ResolveFont()
 	headH := t.currentHeaderHeight()
 
-	// 1. 全体ベース背景
 	bg := palette.surface
 	if t.hasBackgroundColor {
 		bg = t.backgroundColor
@@ -717,7 +710,6 @@ func (t *QTreeWidget) Draw(renderer *sdl.Renderer) {
 	innerH := max(bounds.H-headH-2, 0)
 	colWidths := t.resolvedColumnWidths(innerW)
 
-	// 2. マルチカラムヘッダーバーの描画
 	if !t.headerHidden && headH > 0 {
 		hRect := &sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: headH}
 		renderer.SetDrawColor(palette.button.R, palette.button.G, palette.button.B, palette.button.A)
@@ -734,7 +726,7 @@ func (t *QTreeWidget) Draw(renderer *sdl.Renderer) {
 			if cw <= 0 {
 				break
 			}
-			// 列間の区切り線
+
 			if c > 0 {
 				renderer.SetDrawColor(palette.border.R, palette.border.G, palette.border.B, palette.border.A)
 				renderer.RenderLine(colX, bounds.Y+3, colX, bounds.Y+headH-4)
@@ -747,7 +739,7 @@ func (t *QTreeWidget) Draw(renderer *sdl.Renderer) {
 			colX += cw
 		}
 	}
-	// 3. ツリー本体ビューポート
+
 	if font != nil && innerW > 0 && innerH > 0 {
 		prevClip, _ := renderer.ClipRect()
 		renderer.SetClipRect(&sdl.Rect{
@@ -766,7 +758,6 @@ func (t *QTreeWidget) Draw(renderer *sdl.Renderer) {
 				break
 			}
 
-			// 前の行の列クリッピングが残らないよう、行全体のクリップ領域へリセットする
 			renderer.SetClipRect(&sdl.Rect{
 				X: int32(innerX),
 				Y: int32(innerY),
@@ -788,7 +779,7 @@ func (t *QTreeWidget) Draw(renderer *sdl.Renderer) {
 				renderer.SetDrawColor(palette.window.R, palette.window.G, palette.window.B, 255)
 				renderer.RenderFillRect(rowRect)
 			}
-			// 第0列（ツリー階層・矢印・チェックボックス・主テキスト）
+
 			col0W := colWidths[0]
 			if col0W > 0 {
 				renderer.SetClipRect(&sdl.Rect{
@@ -902,7 +893,7 @@ func (t *QTreeWidget) Draw(renderer *sdl.Renderer) {
 					RenderText(renderer, font, dispText, textX, ty, tc)
 				}
 			}
-			// 第1列以降の描画
+
 			colX := innerX + col0W
 			for c := 1; c < t.cols; c++ {
 				cw := colWidths[c]
@@ -948,7 +939,7 @@ func (t *QTreeWidget) Draw(renderer *sdl.Renderer) {
 			}
 			curY += t.rowHeight
 		}
-		// 縦の薄い列区切り線を描画
+
 		renderer.SetClipRect(&sdl.Rect{
 			X: int32(innerX),
 			Y: int32(innerY),
@@ -968,7 +959,7 @@ func (t *QTreeWidget) Draw(renderer *sdl.Renderer) {
 		renderer.SetDrawBlendMode(prevMode)
 		restoreClip(renderer, prevClip)
 	}
-	// 列幅リサイズ中のガイドライン強調
+
 	activeDiv := t.resizingCol
 	if activeDiv < 0 {
 		activeDiv = t.hoveredColDivider
@@ -988,7 +979,7 @@ func (t *QTreeWidget) Draw(renderer *sdl.Renderer) {
 			renderer.RenderLine(divX-1, bounds.Y, divX-1, guideBottom)
 		}
 	}
-	// 4. 縦スクロールバー
+
 	if sbVis {
 		renderer.SetDrawColor(palette.window.R, palette.window.G, palette.window.B, 255)
 		renderer.RenderFillRect(&sdl.FRect{X: sbTrack.X, Y: sbTrack.Y, W: sbTrack.W, H: sbTrack.H})
@@ -999,7 +990,7 @@ func (t *QTreeWidget) Draw(renderer *sdl.Renderer) {
 		renderer.SetDrawColor(sbColor.R, sbColor.G, sbColor.B, sbColor.A)
 		renderer.RenderFillRect(&sdl.FRect{X: sbThumb.X + 1, Y: sbThumb.Y, W: sbThumb.W - 2, H: sbThumb.H})
 	}
-	// 5. 外枠線
+
 	border := palette.border
 	if t.focused {
 		border = palette.accent

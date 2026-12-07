@@ -10,7 +10,6 @@ import (
 	"github.com/Zyko0/go-sdl3/ttf"
 )
 
-// fontManager はアプリケーション全体で共有するフォントとサイズ別キャッシュを管理します
 type fontManager struct {
 	fontPath    string
 	defaultSize float32
@@ -36,7 +35,6 @@ func newFontManager(defaultSize float32) (*fontManager, error) {
 	return fm, nil
 }
 
-// setFontPath は使用するフォントファイルを切り替え、既存のキャッシュをクリアします
 func (fm *fontManager) setFontPath(path string) error {
 	if _, err := os.Stat(path); err != nil {
 		return fmt.Errorf("font file not found (%s): %w", path, err)
@@ -109,7 +107,7 @@ func systemFontCandidates() []string {
 			"/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
 			"/System/Library/Fonts/Helvetica.ttc",
 		}
-	default: // linux, freebsd 等
+	default:
 		return []string{
 			"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
 			"/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
@@ -121,7 +119,6 @@ func systemFontCandidates() []string {
 	}
 }
 
-// MeasureText は指定されたフォントで文字列を描画した際の幅と高さ（ピクセル）を返します
 func MeasureText(font *ttf.Font, text string) (float32, float32) {
 	if font == nil || text == "" {
 		if font != nil {
@@ -136,7 +133,6 @@ func MeasureText(font *ttf.Font, text string) (float32, float32) {
 	return float32(w), float32(h)
 }
 
-// ElideTextTTF は実際の描画幅（ピクセル）に基づいて文字列を切り詰め、末尾に "..." を付与します
 func ElideTextTTF(font *ttf.Font, text string, maxWidth float32) string {
 	if font == nil || text == "" || maxWidth <= 0 {
 		return ""
@@ -163,7 +159,6 @@ func ElideTextTTF(font *ttf.Font, text string, maxWidth float32) string {
 	return ellipsis
 }
 
-// RenderText は指定されたフォントと色でテキストを描画し、描画した幅と高さを返します
 func RenderText(renderer *sdl.Renderer, font *ttf.Font, text string, x, y float32, color sdl.Color) (float32, float32) {
 	if font == nil || text == "" {
 		return 0, 0

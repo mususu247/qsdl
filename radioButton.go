@@ -4,7 +4,6 @@ import (
 	"github.com/Zyko0/go-sdl3/sdl"
 )
 
-// QRadioButton は排他的な選択肢を選ぶラジオボタンです。
 type QRadioButton struct {
 	QBaseWidget
 	Text    string
@@ -144,7 +143,6 @@ func (b *QRadioButton) Draw(renderer *sdl.Renderer) {
 	centerX := bounds.X + 4 + radius
 	centerY := bounds.Y + bounds.H/2
 
-	// 1. ホバー・フォーカス時の外側リングハイライト
 	if b.Enabled && (b.hovered || b.focused) {
 		prevMode, _ := renderer.DrawBlendMode()
 		renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
@@ -154,7 +152,6 @@ func (b *QRadioButton) Draw(renderer *sdl.Renderer) {
 		renderer.SetDrawBlendMode(prevMode)
 	}
 
-	// 2. 外枠円と内側ディスクの描画（重ね塗りで滑らかな円リングを作る）
 	outerColor := palette.buttonBorder
 	innerColor := palette.surface
 	if !b.Enabled {
@@ -179,7 +176,6 @@ func (b *QRadioButton) Draw(renderer *sdl.Renderer) {
 	if !b.Checked {
 		fillCircle(renderer, centerX, centerY, max(radius-1.5, 0), innerColor)
 	} else {
-		// 選択時はアクセント色の円の中央に白いドットを配置
 		dotColor := sdl.Color{R: 255, G: 255, B: 255, A: 255}
 		if !b.Enabled {
 			dotColor = palette.disabledText
@@ -188,7 +184,6 @@ func (b *QRadioButton) Draw(renderer *sdl.Renderer) {
 		fillCircle(renderer, centerX, centerY, dotRadius, dotColor)
 	}
 
-	// 3. ラベルテキスト描画
 	if b.Text == "" {
 		return
 	}
@@ -230,7 +225,6 @@ type qButtonEntry struct {
 	id     int
 }
 
-// QButtonGroup はラジオボタンを排他的にグループ化します。
 type QButtonGroup struct {
 	entries   []qButtonEntry
 	Exclusive bool
@@ -246,13 +240,11 @@ func NewQButtonGroup() *QButtonGroup {
 	}
 }
 
-// AddButton はIDを指定せずにラジオボタンをグループへ追加します（自動採番IDが割り当てられます）。
 func (g *QButtonGroup) AddButton(button *QRadioButton) {
 	nextID := -2 - len(g.entries)
 	g.AddButtonWithID(button, nextID)
 }
 
-// AddButtonWithID は指定したIDと紐づけてラジオボタンをグループへ追加します。
 func (g *QButtonGroup) AddButtonWithID(button *QRadioButton, id int) {
 	if button == nil {
 		panic("radio button must not be nil")
@@ -273,7 +265,6 @@ func (g *QButtonGroup) AddButtonWithID(button *QRadioButton, id int) {
 	}
 }
 
-// RemoveButton はグループからラジオボタンを解除します。
 func (g *QButtonGroup) RemoveButton(button *QRadioButton) {
 	for i, entry := range g.entries {
 		if entry.button == button {
@@ -284,7 +275,6 @@ func (g *QButtonGroup) RemoveButton(button *QRadioButton) {
 	}
 }
 
-// Buttons はグループ内の全ラジオボタンを返します。
 func (g *QButtonGroup) Buttons() []*QRadioButton {
 	res := make([]*QRadioButton, len(g.entries))
 	for i, entry := range g.entries {
@@ -293,7 +283,6 @@ func (g *QButtonGroup) Buttons() []*QRadioButton {
 	return res
 }
 
-// Button は指定したIDに紐づくラジオボタンを返します。
 func (g *QButtonGroup) Button(id int) *QRadioButton {
 	for _, entry := range g.entries {
 		if entry.id == id {
@@ -303,7 +292,6 @@ func (g *QButtonGroup) Button(id int) *QRadioButton {
 	return nil
 }
 
-// Id は指定したラジオボタンのIDを返します（未登録の場合は -1）。
 func (g *QButtonGroup) Id(button *QRadioButton) int {
 	for _, entry := range g.entries {
 		if entry.button == button {
@@ -313,7 +301,6 @@ func (g *QButtonGroup) Id(button *QRadioButton) int {
 	return -1
 }
 
-// CheckedButton は現在選択されているラジオボタンを返します。
 func (g *QButtonGroup) CheckedButton() *QRadioButton {
 	for _, entry := range g.entries {
 		if entry.button.Checked {
@@ -323,7 +310,6 @@ func (g *QButtonGroup) CheckedButton() *QRadioButton {
 	return nil
 }
 
-// CheckedId は現在選択されているラジオボタンのIDを返します（未選択の場合は -1）。
 func (g *QButtonGroup) CheckedId() int {
 	for _, entry := range g.entries {
 		if entry.button.Checked {

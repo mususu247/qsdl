@@ -2,7 +2,6 @@ package qsdl
 
 import "github.com/Zyko0/go-sdl3/sdl"
 
-// QListWidgetItem はリストの各行のデータを保持します。
 type QListWidgetItem struct {
 	Text      string
 	Enabled   bool
@@ -51,7 +50,6 @@ func (it *QListWidgetItem) IsChecked() bool {
 	return it.Checkable && it.Checked
 }
 
-// QListWidget は項目の一覧を表示・選択するリストボックスです。
 type QListWidget struct {
 	QBaseWidget
 	items           []*QListWidgetItem
@@ -75,7 +73,7 @@ type QListWidget struct {
 	ItemClicked        QSignal[*QListWidgetItem]
 	ItemDoubleClicked  QSignal[*QListWidgetItem]
 	ItemActivated      QSignal[*QListWidgetItem]
-	ItemChanged        QSignal[*QListWidgetItem] // チェック状態が変更されたときに発火
+	ItemChanged        QSignal[*QListWidgetItem]
 }
 
 func NewQListWidget() *QListWidget {
@@ -297,7 +295,6 @@ func (l *QListWidget) HandleEvent(event *sdl.Event) bool {
 				l.SetCurrentRow(row)
 				item := l.items[row]
 
-				// チェックボックス領域がクリックされた場合はチェック状態を反転
 				if item.Checkable {
 					_, hitRect := l.itemCheckBoxRect(row)
 					if hitRect.Contains(be.X, be.Y) {
@@ -463,7 +460,6 @@ func (l *QListWidget) Draw(renderer *sdl.Renderer) {
 			}
 
 			if isSelected {
-				// 選択行はアクセントカラーでしっかり塗りつぶし、視認性を高める
 				drawSoftRoundedRect(renderer, rowRect, palette.accent, palette.accent)
 			} else if isHovered {
 				drawSoftRoundedRect(renderer, rowRect, palette.menuHover, palette.accent)
@@ -472,7 +468,6 @@ func (l *QListWidget) Draw(renderer *sdl.Renderer) {
 			const padTextX float32 = 12
 			textOffsetX := padTextX
 
-			// チェックボックスの描画（item.Checkable == true の場合）
 			if item.Checkable {
 				cbRect, _ := l.itemCheckBoxRect(i)
 				box := sdl.FRect{X: cbRect.X, Y: cbRect.Y, W: cbRect.W, H: cbRect.H}
@@ -483,7 +478,6 @@ func (l *QListWidget) Draw(renderer *sdl.Renderer) {
 					boxFill = palette.disabledSurface
 					boxBorder = palette.border
 				} else if isSelected {
-					// 選択行（青背景）の上でもくっきり見える反転配色
 					if item.Checked {
 						boxFill = selectionTextColor()
 						boxBorder = selectionTextColor()

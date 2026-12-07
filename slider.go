@@ -6,14 +6,13 @@ import (
 	"github.com/Zyko0/go-sdl3/sdl"
 )
 
-// QTickPosition は Qt の QSlider::TickPosition に相当する目盛り表示位置です。
 type QTickPosition int
 
 const (
-	QSliderNoTicks        QTickPosition = iota // 目盛りなし
-	QSliderTicksAbove                          // 上側（垂直時は左側）に目盛り
-	QSliderTicksBelow                          // 下側（垂直時は右側）に目盛り
-	QSliderTicksBothSides                      // 両側に目盛り
+	QSliderNoTicks QTickPosition = iota
+	QSliderTicksAbove
+	QSliderTicksBelow
+	QSliderTicksBothSides
 )
 
 const (
@@ -21,7 +20,6 @@ const (
 	sliderTrackThick   float32 = 5.0
 )
 
-// QSlider は数値範囲をハンドルドラッグで調整するスライダーウィジェットです。
 type QSlider struct {
 	QBaseWidget
 	orientation  QLayoutDirection
@@ -151,7 +149,6 @@ func (s *QSlider) geometryMetrics(bounds QRect) (trackStart, trackEnd, trackCent
 		handleX = trackStart + (trackEnd-trackStart)*s.ratio()
 		handleY = trackCenter
 	} else {
-		// 垂直スライダー：下が Minimum、上が Maximum（Qt標準仕様）
 		trackStart = bounds.Y + pad
 		trackEnd = max(bounds.Y+bounds.H-pad, trackStart)
 		trackCenter = bounds.X + bounds.W/2
@@ -297,12 +294,10 @@ func (s *QSlider) Draw(renderer *sdl.Renderer) {
 		return
 	}
 
-	// 1. 目盛り（Ticks）の描画
 	if s.TickPosition != QSliderNoTicks && s.Maximum > s.Minimum {
 		s.drawTicks(renderer, trackStart, trackEnd, trackCenter, palette)
 	}
 
-	// 2. スライダーの溝（トラック）描画
 	grooveBg := palette.border
 	fillCol := palette.accent
 	if !s.Enabled {
@@ -312,19 +307,17 @@ func (s *QSlider) Draw(renderer *sdl.Renderer) {
 
 	if s.orientation == QDirectionHorizontal {
 		gy := trackCenter - sliderTrackThick/2
-		// 全体の溝（ピル型）
 		fillPill(renderer, trackStart, gy, spanPx, sliderTrackThick, grooveBg)
-		// 完了側（左端〜つまみ位置）のアクセント塗りつぶし
+
 		filledW := hx - trackStart
 		if filledW > 1 {
 			fillPill(renderer, trackStart, gy, filledW, sliderTrackThick, fillCol)
 		}
 	} else {
 		gx := trackCenter - sliderTrackThick/2
-		// 全体の溝（縦）
 		renderer.SetDrawColor(grooveBg.R, grooveBg.G, grooveBg.B, grooveBg.A)
 		renderer.RenderFillRect(&sdl.FRect{X: gx, Y: trackStart, W: sliderTrackThick, H: spanPx})
-		// 完了側（つまみ位置〜下端）のアクセント塗りつぶし
+
 		filledH := trackEnd - hy
 		if filledH > 1 {
 			renderer.SetDrawColor(fillCol.R, fillCol.G, fillCol.B, fillCol.A)
@@ -332,7 +325,6 @@ func (s *QSlider) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 3. ホバー・ドラッグ・フォーカス時の外周リングハイライト
 	if s.Enabled && (s.dragging || s.handleHovered || s.focused) {
 		prevMode, _ := renderer.DrawBlendMode()
 		renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
@@ -345,7 +337,6 @@ func (s *QSlider) Draw(renderer *sdl.Renderer) {
 		renderer.SetDrawBlendMode(prevMode)
 	}
 
-	// 4. 円形つまみ（ハンドル）描画
 	handleBorder := palette.buttonBorder
 	handleFill := palette.surface
 	if !s.Enabled {
@@ -358,7 +349,6 @@ func (s *QSlider) Draw(renderer *sdl.Renderer) {
 		handleBorder = palette.accent
 	}
 
-	// 外周枠円 → 内側本体円 → 中央アクセントドット（Qt6 Fusion 風）
 	fillCircle(renderer, hx, hy, sliderHandleRadius, handleBorder)
 	fillCircle(renderer, hx, hy, sliderHandleRadius-1.5, handleFill)
 

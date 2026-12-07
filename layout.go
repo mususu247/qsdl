@@ -14,7 +14,7 @@ const (
 type layoutItem struct {
 	widget    QWidget
 	stretch   int
-	fixedSize float32 // > 0 の場合はその方向のサイズを固定値として扱う
+	fixedSize float32
 	isFixed   bool
 }
 
@@ -73,7 +73,6 @@ func (l *QBoxLayout) AddLayoutWithStretch(subLayout *QBoxLayout, stretch int) {
 	l.AddWidgetWithStretch(subLayout, stretch)
 }
 
-// AddSpacerItem は QSpacerItem をレイアウトに追加します（Qtの addSpacerItem に相当）
 func (l *QBoxLayout) AddSpacerItem(spacer *QSpacerItem) {
 	if spacer == nil {
 		return
@@ -104,7 +103,6 @@ func (l *QBoxLayout) AddSpacerItem(spacer *QSpacerItem) {
 	l.updateGeometry()
 }
 
-// AddStretch は伸縮する空白スペースを追加します（Qtの addStretch に相当）
 func (l *QBoxLayout) AddStretch(stretch int) {
 	if stretch <= 0 {
 		stretch = 1
@@ -118,7 +116,6 @@ func (l *QBoxLayout) AddStretch(stretch int) {
 	l.updateGeometry()
 }
 
-// AddSpacing は指定ピクセル分の固定余白を追加します（Qtの addSpacing に相当）
 func (l *QBoxLayout) AddSpacing(size float32) {
 	if size < 0 {
 		size = 0
@@ -159,7 +156,6 @@ func (l *QBoxLayout) updateGeometry() {
 
 	totalSpacing := l.spacing * float32(count-1)
 
-	// 各アイテムが現在固定サイズを持つか判定するヘルパー
 	resolveItemFixed := func(item layoutItem) (bool, float32) {
 		if item.isFixed {
 			return true, item.fixedSize
@@ -175,7 +171,6 @@ func (l *QBoxLayout) updateGeometry() {
 		return false, 0
 	}
 
-	// 1. 固定サイズ合計と、残りを分け合う伸縮アイテムの合計Stretchを算出
 	var fixedTotal float32
 	totalStretch := 0
 	for _, item := range l.items {
@@ -257,8 +252,6 @@ func (l *QBoxLayout) updateGeometry() {
 	}
 }
 
-// contentPreferredSize はレイアウト内の全アイテムを収めるために必要な最小コンテンツサイズ（幅・高さ）を算出します。
-// QScrollArea の contentSizeProvider インターフェースを満たします。
 func (l *QBoxLayout) contentPreferredSize() (float32, float32) {
 	if l.fixedWidth > 0 && l.fixedHeight > 0 {
 		return l.fixedWidth, l.fixedHeight
@@ -276,7 +269,6 @@ func (l *QBoxLayout) contentPreferredSize() (float32, float32) {
 	for _, item := range l.items {
 		var itemW, itemH float32
 
-		// 1. 固定サイズ指定（QSpacerItem や SetFixedWidth/Height）の取得
 		if item.isFixed {
 			if l.direction == QDirectionVertical {
 				itemH = item.fixedSize
@@ -293,7 +285,6 @@ func (l *QBoxLayout) contentPreferredSize() (float32, float32) {
 			}
 		}
 
-		// 2. ネストされた QBoxLayout や QScrollArea 等の推奨サイズを再帰取得
 		if cp, ok := item.widget.(contentSizeProvider); ok {
 			cw, ch := cp.contentPreferredSize()
 			if itemW == 0 {
@@ -304,7 +295,6 @@ func (l *QBoxLayout) contentPreferredSize() (float32, float32) {
 			}
 		}
 
-		// 3. 未指定方向のフォールバック（伸縮アイテムの最低限確保サイズ）
 		if l.direction == QDirectionVertical {
 			if itemH == 0 {
 				itemH = fallbackItemSize

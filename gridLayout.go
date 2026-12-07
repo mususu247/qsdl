@@ -6,7 +6,6 @@ type gridLayoutItem struct {
 	rowSpan, columnSpan int
 }
 
-// QGridLayout はウィジェットを行と列のグリッドに配置します。
 type QGridLayout struct {
 	QBaseWidget
 	items             []gridLayoutItem
@@ -32,7 +31,6 @@ func (l *QGridLayout) SetContentsMargins(left, top, right, bottom float32) {
 	l.updateGeometry()
 }
 
-// SetSpacing は行間と列間の間隔を同時に設定します。
 func (l *QGridLayout) SetSpacing(spacing float32) {
 	l.SetHorizontalSpacing(spacing)
 	l.SetVerticalSpacing(spacing)
@@ -48,7 +46,6 @@ func (l *QGridLayout) SetVerticalSpacing(spacing float32) {
 	l.updateGeometry()
 }
 
-// SetRowStretch は行の伸縮比率を設定します。未指定の行は比率1です。
 func (l *QGridLayout) SetRowStretch(row, stretch int) {
 	if row < 0 {
 		panic("row must not be negative")
@@ -57,7 +54,6 @@ func (l *QGridLayout) SetRowStretch(row, stretch int) {
 	l.updateGeometry()
 }
 
-// SetColumnStretch は列の伸縮比率を設定します。未指定の列は比率1です。
 func (l *QGridLayout) SetColumnStretch(column, stretch int) {
 	if column < 0 {
 		panic("column must not be negative")
@@ -70,7 +66,6 @@ func (l *QGridLayout) AddWidget(widget QWidget, row, column int) {
 	l.AddWidgetWithSpan(widget, row, column, 1, 1)
 }
 
-// AddWidgetWithSpan は指定したセルと行・列の結合範囲にウィジェットを追加します。
 func (l *QGridLayout) AddWidgetWithSpan(widget QWidget, row, column, rowSpan, columnSpan int) {
 	if widget == nil {
 		panic("widget must not be nil")

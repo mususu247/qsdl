@@ -8,7 +8,6 @@ import (
 	"github.com/Zyko0/go-sdl3/sdl"
 )
 
-// QProgressBar は処理の進行度を表示するプログレスバーウィジェットです。
 type QProgressBar struct {
 	QBaseWidget
 	Minimum            int
@@ -135,7 +134,6 @@ func (p *QProgressBar) Draw(renderer *sdl.Renderer) {
 	}
 	palette := currentPalette()
 
-	// 1. 外枠と溝背景（Qt6 Fusion 風角丸ボックス）
 	grooveBg := palette.surface
 	borderCol := palette.border
 	barCol := palette.accent
@@ -154,7 +152,6 @@ func (p *QProgressBar) Draw(renderer *sdl.Renderer) {
 		borderCol,
 	)
 
-	// 上辺内側に微細な凹み影を入れて溝らしさを表現
 	if bounds.W > 4 && bounds.H > 4 {
 		prevMode, _ := renderer.DrawBlendMode()
 		renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
@@ -173,12 +170,9 @@ func (p *QProgressBar) Draw(renderer *sdl.Renderer) {
 		return
 	}
 
-	// 2. 進捗バー（チャンク）の領域計算と描画
 	var barRect QRect
 	if p.isIndeterminate() {
-		// 不確定（マーキー）モード：約1.6秒周期で往復スライド
 		phase := float64(sdl.Ticks()%1600) / 1600.0
-		// 0 -> 1 -> 0 の滑らかな往復運動
 		pos := 0.5 - 0.5*math.Cos(phase*2*math.Pi)
 		if p.Orientation == QDirectionHorizontal {
 			chunkW := max(inner.W*0.28, min(24, inner.W))
@@ -200,7 +194,6 @@ func (p *QProgressBar) Draw(renderer *sdl.Renderer) {
 			barRect = QRect{X: bx, Y: inner.Y, W: bw, H: inner.H}
 		} else {
 			bh := inner.H * r
-			// 垂直バーは通常「下から上」へ伸びる
 			by := inner.Y + inner.H - bh
 			if p.InvertedAppearance {
 				by = inner.Y
@@ -213,7 +206,6 @@ func (p *QProgressBar) Draw(renderer *sdl.Renderer) {
 		renderer.SetDrawColor(barCol.R, barCol.G, barCol.B, barCol.A)
 		renderer.RenderFillRect(&sdl.FRect{X: barRect.X, Y: barRect.Y, W: barRect.W, H: barRect.H})
 
-		// バーの上端に淡い光沢ハイライトを入れて立体感を出す
 		if p.Enabled && barRect.W > 2 && barRect.H > 3 {
 			prevMode, _ := renderer.DrawBlendMode()
 			renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
@@ -223,7 +215,6 @@ func (p *QProgressBar) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 3. 中央テキスト描画（バー上は反転文字色、溝上は通常文字色で2色切り抜き描画）
 	if !p.TextVisible || p.Orientation != QDirectionHorizontal {
 		return
 	}
@@ -256,7 +247,6 @@ func (p *QProgressBar) Draw(renderer *sdl.Renderer) {
 
 	prevClip, _ := renderer.ClipRect()
 
-	// まず全体クリップで通常文字色を描画
 	renderer.SetClipRect(&sdl.Rect{
 		X: int32(inner.X),
 		Y: int32(inner.Y),
@@ -265,7 +255,6 @@ func (p *QProgressBar) Draw(renderer *sdl.Renderer) {
 	})
 	RenderText(renderer, font, dispText, tx, ty, baseCol)
 
-	// 次に進捗バーの範囲だけでクリップして反転文字色を上書き描画
 	if barRect.W > 0.5 && barRect.H > 0.5 {
 		renderer.SetClipRect(&sdl.Rect{
 			X: int32(barRect.X),

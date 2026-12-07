@@ -10,7 +10,6 @@ import (
 
 const spinBoxButtonW float32 = 22
 
-// QSpinBox は整数値を上下ボタン・ホイール・直接入力で調整するウィジェットです。
 type QSpinBox struct {
 	QBaseWidget
 	Enabled    bool
@@ -25,14 +24,12 @@ type QSpinBox struct {
 	focused bool
 	hovered bool
 
-	// テキスト直接編集用バッファ
 	editing    bool
 	editRunes  []rune
 	editCursor int
 
-	// 上下ボタン状態と長押しリピート
-	hoveredBtn     int // 0:なし, 1:上(増加), -1:下(減少)
-	pressedBtn     int // 0:なし, 1:上(増加), -1:下(減少)
+	hoveredBtn     int
+	pressedBtn     int
 	pressStartTick uint64
 	lastRepeatTick uint64
 
@@ -312,7 +309,6 @@ func (s *QSpinBox) Draw(renderer *sdl.Renderer) {
 		return
 	}
 
-	// 長押しリピート処理（350ms経過後、60ms間隔で連続増減）
 	if s.Enabled && !s.ReadOnly && s.pressedBtn != 0 {
 		now := sdl.Ticks()
 		if now-s.pressStartTick >= 350 && now-s.lastRepeatTick >= 60 {
@@ -328,7 +324,6 @@ func (s *QSpinBox) Draw(renderer *sdl.Renderer) {
 	palette := currentPalette()
 	rect := &sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H}
 
-	// 1. 入力領域背景
 	bg := palette.surface
 	if !s.Enabled {
 		bg = palette.disabledSurface
@@ -339,7 +334,6 @@ func (s *QSpinBox) Draw(renderer *sdl.Renderer) {
 	renderer.SetDrawColor(bg.R, bg.G, bg.B, bg.A)
 	renderer.RenderFillRect(rect)
 
-	// 2. 右端の上下ステップボタン描画
 	upRect, downRect := s.buttonRects(bounds)
 	canStepUp := s.Enabled && !s.ReadOnly && s.value < s.Maximum
 	canStepDown := s.Enabled && !s.ReadOnly && s.value > s.Minimum
@@ -347,13 +341,10 @@ func (s *QSpinBox) Draw(renderer *sdl.Renderer) {
 	s.drawStepButton(renderer, upRect, true, canStepUp, s.hoveredBtn == 1, s.pressedBtn == 1, palette)
 	s.drawStepButton(renderer, downRect, false, canStepDown, s.hoveredBtn == -1, s.pressedBtn == -1, palette)
 
-	// ボタン左側の垂直区切り線
 	renderer.SetDrawColor(palette.border.R, palette.border.G, palette.border.B, palette.border.A)
 	renderer.RenderLine(upRect.X, bounds.Y+1, upRect.X, bounds.Y+bounds.H-2)
-	// 上下ボタン間の水平区切り線
 	renderer.RenderLine(upRect.X, downRect.Y, bounds.X+bounds.W-2, downRect.Y)
 
-	// 3. 数値テキスト描画
 	if font := s.ResolveFont(); font != nil {
 		const padX float32 = 8
 		textAreaW := max(bounds.W-spinBoxButtonW-padX*2-2, 0)
@@ -390,7 +381,7 @@ func (s *QSpinBox) Draw(renderer *sdl.Renderer) {
 				disp := fmt.Sprintf("%s%d%s", s.Prefix, s.value, s.Suffix)
 				disp = ElideTextTTF(font, disp, textAreaW)
 				tw, _ := MeasureText(font, disp)
-				// Qt6のスピンボックスに合わせて右寄せ表示
+
 				tx := max(bounds.X+padX, bounds.X+padX+textAreaW-tw)
 				RenderText(renderer, font, disp, tx, textY, textColor)
 			}
@@ -399,7 +390,6 @@ func (s *QSpinBox) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 4. 外枠線（フォーカス時はアクセントカラー2px強調）
 	if s.focused && s.Enabled {
 		renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, palette.accent.A)
 		renderer.RenderRect(rect)
@@ -438,14 +428,12 @@ func (s *QSpinBox) drawStepButton(
 	renderer.SetDrawColor(bg.R, bg.G, bg.B, bg.A)
 	renderer.RenderFillRect(&sdl.FRect{X: r.X, Y: r.Y, W: r.W, H: r.H})
 
-	// 上ボタンの上端にハイライト
 	if enabled && !pressed && isUp && r.H > 2 {
 		hl := palette.buttonHighlight
 		renderer.SetDrawColor(hl.R, hl.G, hl.B, hl.A)
 		renderer.RenderLine(r.X+1, r.Y, r.X+r.W-1, r.Y)
 	}
 
-	// 塗りつぶし小三角形（▲ / ▼）
 	renderer.SetDrawColor(arrowCol.R, arrowCol.G, arrowCol.B, arrowCol.A)
 	cx := r.X + r.W/2
 	cy := r.Y + r.H/2

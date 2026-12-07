@@ -2,7 +2,6 @@ package qsdl
 
 import "github.com/Zyko0/go-sdl3/sdl"
 
-// QCheckBox はチェック状態を切り替えるウィジェットです。
 type QCheckBox struct {
 	QBaseWidget
 	Text    string
@@ -105,7 +104,6 @@ func (b *QCheckBox) Draw(renderer *sdl.Renderer) {
 		renderer.RenderFillRect(&sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H})
 	}
 
-	// 1. ボックスのサイズと座標（18x18px 基準）
 	boxSize := min(float32(18), max(bounds.H-4, 0), max(bounds.W-4, 0))
 	if boxSize <= 0 {
 		return
@@ -114,7 +112,6 @@ func (b *QCheckBox) Draw(renderer *sdl.Renderer) {
 	boxY := bounds.Y + (bounds.H-boxSize)/2
 	boxRect := sdl.FRect{X: boxX, Y: boxY, W: boxSize, H: boxSize}
 
-	// 2. ホバー・フォーカス時の外側リングハイライト
 	if b.Enabled && (b.hovered || b.focused) {
 		prevMode, _ := renderer.DrawBlendMode()
 		renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
@@ -125,7 +122,6 @@ func (b *QCheckBox) Draw(renderer *sdl.Renderer) {
 		renderer.SetDrawBlendMode(prevMode)
 	}
 
-	// 3. ボックス本体と枠線の配色
 	boxColor := palette.surface
 	borderColor := palette.buttonBorder
 	if !b.Enabled {
@@ -146,17 +142,14 @@ func (b *QCheckBox) Draw(renderer *sdl.Renderer) {
 		borderColor = palette.accent
 	}
 
-	// 角丸風ボックス描画
 	drawSoftRoundedRect(renderer, boxRect, boxColor, borderColor)
 
-	// 未チェック時は内側にわずかな立体ハイライトを追加
 	if b.Enabled && !b.Checked && !b.pressed && boxSize >= 10 {
 		hl := palette.buttonHighlight
 		renderer.SetDrawColor(hl.R, hl.G, hl.B, hl.A)
 		renderer.RenderLine(boxX+2, boxY+1, boxX+boxSize-3, boxY+1)
 	}
 
-	// 4. チェックマーク（太線・高コントラスト）
 	if b.Checked {
 		checkColor := sdl.Color{R: 255, G: 255, B: 255, A: 255}
 		if !b.Enabled {
@@ -169,14 +162,12 @@ func (b *QCheckBox) Draw(renderer *sdl.Renderer) {
 		x2, y2 := boxX+7.5*s, boxY+12.8*s
 		x3, y3 := boxX+14.2*s, boxY+5.2*s
 
-		// 2px幅のチェックストローク
 		for offset := float32(-0.6); offset <= 0.6; offset += 0.6 {
 			renderer.RenderLine(x1, y1+offset, x2, y2+offset)
 			renderer.RenderLine(x2, y2+offset, x3, y3+offset)
 		}
 	}
 
-	// 5. ラベルテキスト描画
 	if b.Text == "" {
 		return
 	}

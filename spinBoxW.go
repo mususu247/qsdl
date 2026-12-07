@@ -9,7 +9,6 @@ import (
 	"github.com/Zyko0/go-sdl3/sdl"
 )
 
-// QDoubleSpinBox は浮動小数点数を上下ボタン・ホイール・直接入力で調整するウィジェットです。
 type QDoubleSpinBox struct {
 	QBaseWidget
 	Enabled    bool
@@ -29,7 +28,7 @@ type QDoubleSpinBox struct {
 	editRunes  []rune
 	editCursor int
 
-	hoveredBtn     int // 0:なし, 1:上(増加), -1:下(減少)
+	hoveredBtn     int
 	pressedBtn     int
 	pressStartTick uint64
 	lastRepeatTick uint64
@@ -337,7 +336,6 @@ func (s *QDoubleSpinBox) Draw(renderer *sdl.Renderer) {
 		return
 	}
 
-	// 長押しリピート処理（350ms経過後、60ms間隔で連続増減）
 	if s.Enabled && !s.ReadOnly && s.pressedBtn != 0 {
 		now := sdl.Ticks()
 		if now-s.pressStartTick >= 350 && now-s.lastRepeatTick >= 60 {
@@ -353,7 +351,6 @@ func (s *QDoubleSpinBox) Draw(renderer *sdl.Renderer) {
 	palette := currentPalette()
 	rect := &sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H}
 
-	// 1. 入力領域背景
 	bg := palette.surface
 	if !s.Enabled {
 		bg = palette.disabledSurface
@@ -364,7 +361,6 @@ func (s *QDoubleSpinBox) Draw(renderer *sdl.Renderer) {
 	renderer.SetDrawColor(bg.R, bg.G, bg.B, bg.A)
 	renderer.RenderFillRect(rect)
 
-	// 2. 右端の上下ステップボタン描画
 	upRect, downRect := s.buttonRects(bounds)
 	canStepUp := s.Enabled && !s.ReadOnly && s.value < s.Maximum-1e-12
 	canStepDown := s.Enabled && !s.ReadOnly && s.value > s.Minimum+1e-12
@@ -376,7 +372,6 @@ func (s *QDoubleSpinBox) Draw(renderer *sdl.Renderer) {
 	renderer.RenderLine(upRect.X, bounds.Y+1, upRect.X, bounds.Y+bounds.H-2)
 	renderer.RenderLine(upRect.X, downRect.Y, bounds.X+bounds.W-2, downRect.Y)
 
-	// 3. 数値テキスト描画
 	if font := s.ResolveFont(); font != nil {
 		const padX float32 = 8
 		textAreaW := max(bounds.W-spinBoxButtonW-padX*2-2, 0)
@@ -421,7 +416,6 @@ func (s *QDoubleSpinBox) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 4. 外枠線（フォーカス時はアクセントカラー2px強調）
 	if s.focused && s.Enabled {
 		renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, palette.accent.A)
 		renderer.RenderRect(rect)

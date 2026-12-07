@@ -11,7 +11,6 @@ import (
 	"github.com/Zyko0/go-sdl3/ttf"
 )
 
-// QSignal は Qt の Signal & Slot を再現します
 type QSignal[T any] struct {
 	slots []func(T)
 }
@@ -25,7 +24,6 @@ func (s *QSignal[T]) Emit(arg T) {
 	}
 }
 
-// QApplication は Qt の QApplication に相当します
 type QApplication struct {
 	args     []string
 	windows  map[sdl.WindowID]*QWindow
@@ -58,17 +56,14 @@ func NewQApplication(args []string) *QApplication {
 		panic("QApplication instance already exists")
 	}
 
-	// 1. SDL3 ロード・初期化
 	sdlCloser := binsdl.Load()
 
-	// 日本語IMEのコンポジション重複表示を抑制
 	sdl.SetHint("SDL_IME_IMPLEMENTED_UI", "composition")
 	if err := sdl.Init(sdl.INIT_VIDEO | sdl.INIT_EVENTS); err != nil {
 		sdlCloser.Unload()
 		panic(fmt.Sprintf("Failed to initialize SDL3: %v", err))
 	}
 
-	// 2. SDL3_ttf (binttf) ロード・初期化
 	ttfCloser := binttf.Load()
 	if err := ttf.Init(); err != nil {
 		ttfCloser.Unload()
@@ -77,7 +72,6 @@ func NewQApplication(args []string) *QApplication {
 		panic(fmt.Sprintf("Failed to initialize SDL3_ttf: %v", err))
 	}
 
-	// 3. OS標準フォントのロード（デフォルトサイズ 14pt）
 	fm, err := newFontManager(14.0)
 	if err != nil {
 		ttf.Quit()
@@ -108,7 +102,6 @@ func NewQApplication(args []string) *QApplication {
 	app.platformCleanup = cleanup
 	qAppInstance = app
 
-	// リサイズドラッグ中のリアルタイム再描画用フィルター
 	app.eventFilter = sdl.NewEventFilter(func(event *sdl.Event) bool {
 		switch event.Type {
 		case sdl.EVENT_WINDOW_RESIZED,
@@ -127,7 +120,6 @@ func NewQApplication(args []string) *QApplication {
 	return app
 }
 
-// SetFontSize はアプリケーション全体のデフォルトフォントサイズ（pt）を変更します
 func (a *QApplication) SetFontSize(ptSize float32) error {
 	if a.fontMgr == nil || ptSize <= 0 {
 		return nil
@@ -139,7 +131,6 @@ func (a *QApplication) SetFontSize(ptSize float32) error {
 	return nil
 }
 
-// SetDarkMode はアプリケーション全体のダークモードを切り替えます。
 func (a *QApplication) SetDarkMode(enabled bool) {
 	if a.darkMode == enabled {
 		return
@@ -148,12 +139,10 @@ func (a *QApplication) SetDarkMode(enabled bool) {
 	a.DarkModeChanged.Emit(enabled)
 }
 
-// IsDarkMode はダークモードが有効かどうかを返します。
 func (a *QApplication) IsDarkMode() bool {
 	return a.darkMode
 }
 
-// FontSize は現在のデフォルトフォントサイズ（pt）を返します
 func (a *QApplication) FontSize() float32 {
 	if a.fontMgr == nil {
 		return 14.0
@@ -161,7 +150,6 @@ func (a *QApplication) FontSize() float32 {
 	return a.fontMgr.defaultSize
 }
 
-// Font は現在のデフォルトサイズの *ttf.Font を返します
 func (a *QApplication) Font() *ttf.Font {
 	if a.fontMgr == nil {
 		return nil
@@ -170,7 +158,6 @@ func (a *QApplication) Font() *ttf.Font {
 	return f
 }
 
-// FontWithSize は指定したサイズ（pt）の *ttf.Font を返します
 func (a *QApplication) FontWithSize(ptSize float32) *ttf.Font {
 	if a.fontMgr == nil {
 		return nil
@@ -179,7 +166,6 @@ func (a *QApplication) FontWithSize(ptSize float32) *ttf.Font {
 	return f
 }
 
-// WindowByID は指定された sdl.WindowID に対応する QWindow を返します
 func (a *QApplication) WindowByID(id sdl.WindowID) *QWindow {
 	return a.windows[id]
 }
@@ -307,7 +293,6 @@ func (a *QApplication) processEvent(event *sdl.Event) {
 	}
 }
 
-// SetFontFile はアプリケーション全体で使用するフォントファイル（.ttf / .ttc）を変更します
 func (a *QApplication) SetFontFile(fontPath string) error {
 	if a.fontMgr == nil {
 		return fmt.Errorf("font manager is not initialized")
@@ -315,7 +300,6 @@ func (a *QApplication) SetFontFile(fontPath string) error {
 	return a.fontMgr.setFontPath(fontPath)
 }
 
-// FontFile は現在使用中のフォントファイルパスを返します
 func (a *QApplication) FontFile() string {
 	if a.fontMgr == nil {
 		return ""

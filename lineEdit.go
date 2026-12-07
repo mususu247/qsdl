@@ -9,7 +9,6 @@ import (
 	"github.com/Zyko0/go-sdl3/ttf"
 )
 
-// QEchoMode) は QLineEdit のテキスト表示モードです。
 type QEchoMode int
 type QLineEditActionPosition int
 
@@ -21,8 +20,8 @@ const (
 )
 
 const (
-	QLineEditLeadingPosition  QLineEditActionPosition = iota // 入力欄の左端
-	QLineEditTrailingPosition                                // 入力欄の右端
+	QLineEditLeadingPosition QLineEditActionPosition = iota
+	QLineEditTrailingPosition
 )
 
 const passwordEchoOnEditDelay = time.Second
@@ -82,12 +81,10 @@ func (e *QLineEdit) Text() string {
 	return string(e.runes)
 }
 
-// SetAlignment はテキストの水平方向の配置を指定します。
 func (e *QLineEdit) SetAlignment(align QAlignment) {
 	e.Alignment = align
 }
 
-// SetClearButtonEnabled はテキストクリアボタンの表示を切り替えます。
 func (e *QLineEdit) SetClearButtonEnabled(enabled bool) {
 	e.clearButtonEnabled = enabled
 	if !enabled {
@@ -111,7 +108,6 @@ func (e *QLineEdit) clearButtonBounds(bounds QRect) QRect {
 	}
 }
 
-// SetEchoMode は入力文字列の表示方法を指定します。
 func (e *QLineEdit) SetEchoMode(mode QEchoMode) {
 	e.echoMode = mode
 	e.scrollX = 0
@@ -155,12 +151,10 @@ func (e *QLineEdit) SetText(text string) {
 	e.TextChanged.Emit(e.Text())
 }
 
-// SetPlaceholderText は未入力時に表示するプレースホルダー文字列を設定します。
 func (e *QLineEdit) SetPlaceholderText(text string) {
 	e.PlaceholderText = text
 }
 
-// SetMaxLength は入力可能な文字数の上限を指定します。
 func (e *QLineEdit) SetMaxLength(maxLength int16) {
 	if maxLength < 0 {
 		maxLength = 0
@@ -180,7 +174,6 @@ func (e *QLineEdit) SetMaxLength(maxLength int16) {
 	}
 }
 
-// SetReadOnly はテキストの編集可否を切り替えます
 func (e *QLineEdit) SetReadOnly(readOnly bool) {
 	e.ReadOnly = readOnly
 	if readOnly {
@@ -327,7 +320,6 @@ func (e *QLineEdit) HandleEvent(event *sdl.Event) bool {
 		be := event.MouseButtonEvent()
 		if be.Button == uint8(sdl.BUTTON_LEFT) {
 			e.clearButtonPressed = false
-			// 埋め込みアクションのクリック判定
 			for _, entry := range e.actions {
 				if entry.action.Visible && entry.action.Enabled && entry.bounds.Contains(be.X, be.Y) {
 					if !e.focused {
@@ -369,7 +361,6 @@ func (e *QLineEdit) HandleEvent(event *sdl.Event) bool {
 		if event.MouseButtonEvent().Button == uint8(sdl.BUTTON_LEFT) {
 			be := event.MouseButtonEvent()
 
-			// 1. 埋め込みアクションボタンのリリース判定
 			for _, entry := range e.actions {
 				if entry.pressed {
 					entry.pressed = false
@@ -380,7 +371,6 @@ func (e *QLineEdit) HandleEvent(event *sdl.Event) bool {
 				}
 			}
 
-			// 2. クリアボタンのリリース判定
 			if e.clearButtonPressed {
 				e.clearButtonPressed = false
 				if e.hasClearButton() && e.clearButtonBounds(bounds).Contains(be.X, be.Y) {
@@ -392,7 +382,6 @@ func (e *QLineEdit) HandleEvent(event *sdl.Event) bool {
 				return true
 			}
 
-			// 3. テキスト範囲選択ドラッグの終了
 			if e.draggingText {
 				e.draggingText = false
 				if e.selAnchor == e.cursorPos {
@@ -560,7 +549,6 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 	palette := currentPalette()
 	rect := &sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H}
 
-	// 1. 背景色
 	background := palette.disabledSurface
 	if e.Enabled {
 		background = palette.surface
@@ -571,7 +559,6 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 	renderer.SetDrawColor(background.R, background.G, background.B, background.A)
 	renderer.RenderFillRect(rect)
 
-	// 2. 枠線
 	if e.focused && e.Enabled {
 		renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, palette.accent.A)
 		renderer.RenderRect(rect)
@@ -613,7 +600,6 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 		return
 	}
 
-	// 埋め込みアクションボタンの描画（必ず font := e.ResolveFont() より後に書く）
 	for _, entry := range e.actions {
 		act := entry.action
 		if act == nil || !act.Visible || entry.bounds.W <= 0 || entry.bounds.H <= 0 {
@@ -645,7 +631,6 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 	fontH := float32(font.Height())
 	textY := bounds.Y + (bounds.H-fontH)/2
 
-	// 3. 横スクロール位置（scrollX）の計算
 	beforeText := e.displayText(string(e.runes[:e.cursorPos]), 0)
 	beforeWidth, _ := MeasureText(font, beforeText)
 	editingText := e.editingText
@@ -692,14 +677,12 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 	}
 	baseX := bounds.X + leftInset + alignmentOffset - e.scrollX
 
-	// プレースホルダー
 	if isPlaceholder {
 		RenderText(renderer, font, e.PlaceholderText, baseX, textY, palette.placeholder)
 		restoreClip(renderer, prevClip)
 		return
 	}
 
-	// 選択範囲ハイライト
 	if e.focused && e.hasSelection() {
 		s, end := e.selectionRange()
 		selStartW, _ := MeasureText(font, e.displayText(string(e.runes[:s]), 0))
@@ -722,7 +705,6 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 		textColor = e.textColor
 	}
 
-	// 4. カーソル前の確定テキスト描画
 	RenderText(renderer, font, beforeText, baseX, textY, textColor)
 	insertStartX := baseX + beforeWidth
 	currentX := insertStartX
@@ -734,7 +716,6 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 		textColor = e.textColor
 	}
 
-	// 選択範囲がある場合（IME変換中でない時）は、選択部分だけ青背景＋反転文字色で描画
 	if e.focused && e.hasSelection() && e.editingText == "" {
 		s, end := e.selectionRange()
 		preStr := string(e.runes[:s])
@@ -744,7 +725,6 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 		preW, _ := MeasureText(font, preStr)
 		selW, _ := MeasureText(font, selStr)
 
-		// 選択背景（濃いアクセント色）
 		renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, 255)
 		renderer.RenderFillRect(&sdl.FRect{
 			X: baseX + preW,
@@ -757,7 +737,6 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 		RenderText(renderer, font, selStr, baseX+preW, textY, selectionTextColor())
 		RenderText(renderer, font, postStr, baseX+preW+selW, textY, textColor)
 
-		// 点滅カーソル
 		if !e.ReadOnly && (sdl.Ticks()/500)%2 == 0 {
 			caretX := baseX + beforeWidth
 			renderer.SetDrawColor(palette.text.R, palette.text.G, palette.text.B, 255)
@@ -768,14 +747,11 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 		return
 	}
 
-	// 5. 変換中テキストのスペース確保とインライン描画
 	cursorOffsetPx := int32(0)
 	if e.focused && e.editingText != "" {
-		// 変換中文字列をインライン描画（OSポップアップが出ない環境でも見えるように）
 		RenderText(renderer, font, editingText, currentX, textY, palette.imeText)
 		lineY := textY + fontH - 2
 
-		// 下線と文節強調
 		accent := palette.accent
 		accent.A = 160
 		renderer.SetDrawColor(accent.R, accent.G, accent.B, accent.A)
@@ -794,7 +770,6 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 			renderer.RenderLine(currentX+preW, lineY, currentX+preW+selW, lineY)
 		}
 
-		// 後ろの確定文字を変換文字の右端まで押し出す
 		currentX += editingWidth
 	} else if e.focused && !e.ReadOnly && e.echoMode != NoEcho {
 		if (sdl.Ticks()/500)%2 == 0 {
@@ -803,13 +778,11 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 6. カーソル後の確定テキスト描画（変換中スペースのすぐ右隣に配置される）
 	afterText := e.displayText(string(e.runes[e.cursorPos:]), e.cursorPos)
 	RenderText(renderer, font, afterText, currentX, textY, textColor)
 
 	restoreClip(renderer, prevClip)
 
-	// 7. OSのIMEウィンドウ位置を「挿入開始位置（insertStartX, textY）」にぴったり合わせる
 	if e.focused && e.Enabled && !e.ReadOnly {
 		imeX := insertStartX
 		if imeX < bounds.X+padX {
@@ -866,7 +839,6 @@ func clampInt(v, minV, maxV int) int {
 	return v
 }
 
-// Clear は入力されているテキストをすべて消去します。
 func (e *QLineEdit) Clear() {
 	if len(e.runes) == 0 && e.editingText == "" {
 		return
@@ -877,7 +849,6 @@ func (e *QLineEdit) Clear() {
 	e.scrollX = 0
 }
 
-// SelectAll は入力されているテキスト全体を選択状態にします。
 func (e *QLineEdit) SelectAll() {
 	if len(e.runes) == 0 {
 		return
@@ -886,12 +857,10 @@ func (e *QLineEdit) SelectAll() {
 	e.cursorPos = len(e.runes)
 }
 
-// HasSelectedText はテキストの一部または全部が選択されているかを返します。
 func (e *QLineEdit) HasSelectedText() bool {
 	return e.hasSelection()
 }
 
-// SelectedText は現在選択されている部分の文字列を返します（未選択時は空文字）。
 func (e *QLineEdit) SelectedText() string {
 	if !e.hasSelection() {
 		return ""
@@ -900,14 +869,12 @@ func (e *QLineEdit) SelectedText() string {
 	return string(e.runes[s:end])
 }
 
-// AddAction は指定位置に新しいアクションボタンを追加して返します。
 func (e *QLineEdit) AddAction(text string, pos QLineEditActionPosition) *QAction {
 	act := NewQAction(text)
 	e.AddActionObject(act, pos)
 	return act
 }
 
-// AddActionObject は既存の QAction を入力欄の左端または右端に埋め込みます。
 func (e *QLineEdit) AddActionObject(action *QAction, pos QLineEditActionPosition) {
 	if action == nil {
 		return
@@ -918,7 +885,6 @@ func (e *QLineEdit) AddActionObject(action *QAction, pos QLineEditActionPosition
 	})
 }
 
-// updateActionRects は左端・右端アクションの矩形を計算し、テキスト領域の左右インセットを返します。
 func (e *QLineEdit) updateActionRects(bounds QRect) (leftInset, rightInset float32) {
 	font := e.ResolveFont()
 	const padEdge float32 = 6
@@ -929,13 +895,11 @@ func (e *QLineEdit) updateActionRects(bounds QRect) (leftInset, rightInset float
 	curL := bounds.X + padEdge
 	curR := bounds.X + bounds.W - padEdge
 
-	// 1. クリアボタンがある場合は最右端に配置
 	if e.hasClearButton() {
 		cb := e.clearButtonBounds(bounds)
 		curR = cb.X - gap
 	}
 
-	// 2. 各アクションの配置（Trailing は右から左へ、Leading は左から右へ並べる）
 	for _, entry := range e.actions {
 		if entry.action == nil || !entry.action.Visible {
 			entry.bounds = QRect{}

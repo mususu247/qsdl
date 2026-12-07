@@ -4,7 +4,6 @@ import (
 	"github.com/Zyko0/go-sdl3/sdl"
 )
 
-// QCommandLinkButton はタイトルと補足説明文、右向き矢印アイコンを持つウィザード風ボタンです。
 type QCommandLinkButton struct {
 	QBaseWidget
 	Text        string
@@ -127,7 +126,6 @@ func (b *QCommandLinkButton) Draw(renderer *sdl.Renderer) {
 	isChecked := b.Checkable && b.Checked
 	showCard := !b.Flat || b.hovered || b.pressed || b.focused || isChecked
 
-	// 1. カード背景と枠線（Flat=true 時はホバー・選択・押下時のみ浮き上がる）
 	if showCard {
 		bg := palette.surface
 		border := palette.border
@@ -151,7 +149,6 @@ func (b *QCommandLinkButton) Draw(renderer *sdl.Renderer) {
 
 		drawSoftRoundedRect(renderer, rect, bg, border)
 
-		// 非押下時の上端光沢ハイライト
 		if b.Enabled && !b.pressed && bounds.W > 6 && bounds.H > 4 {
 			hl := palette.buttonHighlight
 			renderer.SetDrawColor(hl.R, hl.G, hl.B, hl.A)
@@ -164,7 +161,6 @@ func (b *QCommandLinkButton) Draw(renderer *sdl.Renderer) {
 		pressOff = 1
 	}
 
-	// 2. 左端の丸型アクセント矢印アイコン（→）
 	const iconRadius float32 = 12
 	iconCX := bounds.X + 14 + iconRadius + pressOff
 	iconCY := bounds.Y + min(bounds.H/2, 24) + pressOff
@@ -179,25 +175,20 @@ func (b *QCommandLinkButton) Draw(renderer *sdl.Renderer) {
 	}
 	fillCircle(renderer, iconCX, iconCY, iconRadius, badgeBg)
 
-	// 右向き矢印（→）の描画（太線）
 	renderer.SetDrawColor(arrowCol.R, arrowCol.G, arrowCol.B, arrowCol.A)
-	// 水平軸（2px）
 	renderer.RenderLine(iconCX-5, iconCY-0.5, iconCX+5, iconCY-0.5)
 	renderer.RenderLine(iconCX-5, iconCY+0.5, iconCX+5, iconCY+0.5)
-	// 矢じり（2px）
 	renderer.RenderLine(iconCX+1, iconCY-4.5, iconCX+5.5, iconCY)
 	renderer.RenderLine(iconCX+1, iconCY-3.5, iconCX+4.5, iconCY)
 	renderer.RenderLine(iconCX+1, iconCY+4.5, iconCX+5.5, iconCY)
 	renderer.RenderLine(iconCX+1, iconCY+3.5, iconCX+4.5, iconCY)
 
-	// 3. タイトル＆補足説明文の2段テキスト描画
 	descFont := b.ResolveFont()
 	if descFont == nil {
 		return
 	}
 	titleFont := descFont
 
-	// タイトルは基準より少し大きめ（+2pt）のフォントを取得して強調する
 	basePt := b.fontSize
 	if basePt <= 0 {
 		if app := QApp(); app != nil {
@@ -239,12 +230,10 @@ func (b *QCommandLinkButton) Draw(renderer *sdl.Renderer) {
 	descH := float32(descFont.Height())
 
 	if b.Description == "" {
-		// タイトルのみの場合は縦中央配置
 		dispTitle := ElideTextTTF(titleFont, b.Text, textAvailW)
 		ty := bounds.Y + (bounds.H-titleH)/2 + pressOff
 		RenderText(renderer, titleFont, dispTitle, textLeft, ty, titleCol)
 	} else {
-		// タイトル＋説明文の2段配置
 		const lineGap float32 = 3
 		totalTextH := titleH + lineGap + descH
 		startY := bounds.Y + max((bounds.H-totalTextH)/2, 6) + pressOff

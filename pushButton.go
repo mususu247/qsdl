@@ -40,19 +40,16 @@ func (b *QPushButton) SetText(text string) {
 	b.Text = text
 }
 
-// SetCheckedText はチェック状態（ON）のときに表示する専用テキストを設定します。
 func (b *QPushButton) SetCheckedText(text string) {
 	b.checkedText = text
 	b.hasCheckedText = true
 }
 
-// ClearCheckedText はチェック時専用テキストを解除し、通常の Text を表示するように戻します。
 func (b *QPushButton) ClearCheckedText() {
 	b.checkedText = ""
 	b.hasCheckedText = false
 }
 
-// SetCheckedColors はチェック状態（ON）のときの背景色と文字色を指定します。
 func (b *QPushButton) SetCheckedColors(bg, text sdl.Color) {
 	b.checkedBgColor = bg
 	b.hasCheckedBgColor = true
@@ -60,7 +57,6 @@ func (b *QPushButton) SetCheckedColors(bg, text sdl.Color) {
 	b.hasCheckedTxtColor = true
 }
 
-// ClearCheckedColors はチェック時専用カラー設定を解除します。
 func (b *QPushButton) ClearCheckedColors() {
 	b.hasCheckedBgColor = false
 	b.hasCheckedTxtColor = false
@@ -74,7 +70,6 @@ func (b *QPushButton) SetEnabled(enabled bool) {
 	}
 }
 
-// SetCheckable はボタンをトグル可能にするか切り替えます。
 func (b *QPushButton) SetCheckable(checkable bool) {
 	b.Checkable = checkable
 	if !checkable && b.Checked {
@@ -83,7 +78,6 @@ func (b *QPushButton) SetCheckable(checkable bool) {
 	}
 }
 
-// SetChecked はトグル可能なボタンのチェック状態を設定します。
 func (b *QPushButton) SetChecked(checked bool) {
 	if !b.Checkable || b.Checked == checked {
 		return
@@ -186,11 +180,9 @@ func (b *QPushButton) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 1. ボタン背景
 	renderer.SetDrawColor(bgR, bgG, bgB, bgA)
 	renderer.RenderFillRect(rect)
 
-	// 2. 立体感（OFF時は上端にハイライト、ON/押下時は上端・左端に凹み影）
 	if b.Enabled && bounds.H > 3 && bounds.W > 3 {
 		if isSunken {
 			renderer.SetDrawColor(0, 0, 0, 45)
@@ -203,14 +195,12 @@ func (b *QPushButton) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 3. 外枠線
 	renderer.SetDrawColor(borderR, borderG, borderB, 255)
 	renderer.RenderRect(rect)
 	if b.Enabled && isChecked && bounds.W > 4 && bounds.H > 4 {
 		renderer.RenderRect(&sdl.FRect{X: bounds.X + 1, Y: bounds.Y + 1, W: bounds.W - 2, H: bounds.H - 2})
 	}
 
-	// 4. 丸角（ピル型）トグルスイッチの描画
 	stateIndicatorWidth := float32(0)
 	if b.Checkable && bounds.W >= 64 && bounds.H >= 20 {
 		const switchW float32 = 36
@@ -231,12 +221,10 @@ func (b *QPushButton) Draw(renderer *sdl.Renderer) {
 				}
 			}
 
-			// 外枠（1px大きめのピル）＋内側トラック（ピル）で滑らかな輪郭を描画
 			borderCol := sdl.Color{R: borderR, G: borderG, B: borderB, A: 255}
 			fillPill(renderer, sx, sy, switchW, switchH, borderCol)
 			fillPill(renderer, sx+1, sy+1, switchW-2, switchH-2, trackColor)
 
-			// 円形のつまみ（ノブ）
 			const knobPad float32 = 2.5
 			knobDiameter := switchH - knobPad*2
 			knobRadius := knobDiameter / 2
@@ -256,7 +244,6 @@ func (b *QPushButton) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 5. ラベルテキスト描画（ON/OFF切り替え対応）
 	labelText := b.Text
 	if isChecked && b.hasCheckedText {
 		labelText = b.checkedText
@@ -303,7 +290,6 @@ func (b *QPushButton) Draw(renderer *sdl.Renderer) {
 	}
 }
 
-// fillPill はカプセル型（左右半円の角丸矩形）を描画します
 func fillPill(renderer *sdl.Renderer, x, y, w, h float32, color sdl.Color) {
 	if w <= 0 || h <= 0 {
 		return
@@ -314,16 +300,14 @@ func fillPill(renderer *sdl.Renderer, x, y, w, h float32, color sdl.Color) {
 	}
 	renderer.SetDrawColor(color.R, color.G, color.B, color.A)
 
-	// 中央の矩形部分
 	if w > r*2 {
 		renderer.RenderFillRect(&sdl.FRect{X: x + r, Y: y, W: w - r*2, H: h})
 	}
-	// 左右の半円部分
+
 	fillCircle(renderer, x+r, y+r, r, color)
 	fillCircle(renderer, x+w-r, y+r, r, color)
 }
 
-// fillCircle はスキャンラインで塗りつぶし円を描画します
 func fillCircle(renderer *sdl.Renderer, cx, cy, r float32, color sdl.Color) {
 	if r <= 0 {
 		return

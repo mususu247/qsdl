@@ -26,7 +26,6 @@ type dtSectionLayout struct {
 	w    float32
 }
 
-// QDateTimeEdit は日付と時刻（YYYY/MM/DD HH:MM[:SS]）を統合して編集するウィジェットです。
 type QDateTimeEdit struct {
 	QBaseWidget
 	Enabled        bool
@@ -42,16 +41,16 @@ type QDateTimeEdit struct {
 	hovered        bool
 	digitBuffer    int
 	digitCount     int
-	DateSeparator  string // 年/月/日セクションの区切り文字（"/"、"-"、"." のいずれか）
+	DateSeparator  string
 	CalendarLocale QCalendarLocale
 
-	hoveredBtn  int // 0:なし, 1:上, -1:下, 2:カレンダー
+	hoveredBtn  int
 	pressedBtn  int
 	popupOpen   bool
 	viewYear    int
 	viewMonth   time.Month
 	calHoverDay int
-	calHoverNav int // -1:前月, 1:翌月, 2:現在日時ボタン
+	calHoverNav int
 
 	DateTimeChanged QSignal[time.Time]
 	DateChanged     QSignal[time.Time]
@@ -358,7 +357,6 @@ func (w *QDateTimeEdit) HandleEvent(event *sdl.Event) bool {
 				return true
 			}
 
-			// テキスト領域のクリック位置から6セクションを判定
 			layouts := w.sectionLayouts(bounds)
 			for i, item := range layouts {
 				rightEdge := item.x + item.w + 3
@@ -447,7 +445,6 @@ func (w *QDateTimeEdit) Draw(renderer *sdl.Renderer) {
 	palette := currentPalette()
 	rect := &sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H}
 
-	// 1. 背景
 	bg := palette.surface
 	if !w.Enabled {
 		bg = palette.disabledSurface
@@ -458,7 +455,6 @@ func (w *QDateTimeEdit) Draw(renderer *sdl.Renderer) {
 	renderer.SetDrawColor(bg.R, bg.G, bg.B, bg.A)
 	renderer.RenderFillRect(rect)
 
-	// 2. 右側コントロール（上下ステップボタン＋カレンダーボタン）
 	upRect, downRect, calRect := w.rightControlsRects(bounds)
 	canEdit := w.Enabled && !w.ReadOnly
 
@@ -500,7 +496,6 @@ func (w *QDateTimeEdit) Draw(renderer *sdl.Renderer) {
 		renderer.RenderPoint(ix+6, iy+8)
 	}
 
-	// 3. 日時セクションテキスト描画
 	if font := w.ResolveFont(); font != nil {
 		const padX float32 = 6
 		availW := max(upRect.X-(bounds.X+padX)-2, 0)
@@ -544,7 +539,6 @@ func (w *QDateTimeEdit) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 4. 外枠線
 	if (w.focused || w.popupOpen) && w.Enabled {
 		renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, palette.accent.A)
 		renderer.RenderRect(rect)
@@ -814,7 +808,6 @@ func (w *QDateTimeEdit) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
 	RenderText(renderer, font, nowLabel, nowRect.X+(nowRect.W-nw2)/2, nowRect.Y+(nowRect.H-nh2)/2, palette.text)
 }
 
-// SetDateSeparator は日付の区切り文字（"/", "-", "." など）を指定します。
 func (w *QDateTimeEdit) SetDateSeparator(sep string) {
 	if sep == "" {
 		sep = DateSepSlash
@@ -829,7 +822,6 @@ func (w *QDateTimeEdit) dateSeparator() string {
 	return w.DateSeparator
 }
 
-// SetCalendarLocale はカレンダーポップアップの表示言語・曜日ラベルを設定します。
 func (w *QDateTimeEdit) SetCalendarLocale(loc QCalendarLocale) {
 	w.CalendarLocale = loc
 }
@@ -841,7 +833,6 @@ func (w *QDateTimeEdit) calendarLocale() QCalendarLocale {
 	return w.CalendarLocale
 }
 
-// sectionLayouts は現在のフォントサイズと区切り文字に基づいて、各セクションの正確な描画X座標と幅を算出します。
 func (w *QDateTimeEdit) sectionLayouts(bounds QRect) []dtSectionLayout {
 	font := w.ResolveFont()
 	dateSep := w.dateSeparator()

@@ -9,12 +9,11 @@ import (
 	"github.com/Zyko0/go-sdl3/ttf"
 )
 
-// QPlainTextLineWrapMode は QPlainTextEdit の行折り返しモードです。
 type QPlainTextLineWrapMode int
 
 const (
-	QPlainTextWidgetWidth QPlainTextLineWrapMode = iota // ウィジェット幅で自動折り返し
-	QPlainTextNoWrap                                    // 折り返しなし（横スクロールバー有効）
+	QPlainTextWidgetWidth QPlainTextLineWrapMode = iota
+	QPlainTextNoWrap
 )
 
 type plainUndoState struct {
@@ -28,11 +27,10 @@ type plainVisualLine struct {
 	isFirstSeg bool
 	startIdx   int
 	endIdx     int
-	canFold    bool // この行が折り畳み可能なブロックの開始行か
-	isFolded   bool // 現在折り畳まれているか
+	canFold    bool
+	isFolded   bool
 }
 
-// QPlainTextEdit は行番号・現在行ハイライト・Undo/Redoを備えたプレーンテキストエディタです。
 type QPlainTextEdit struct {
 	QBaseWidget
 	PlaceholderText   string
@@ -335,7 +333,7 @@ func (pe *QPlainTextEdit) buildVisualLines(font *ttf.Font, wrapW float32) ([]pla
 			if font != nil {
 				w, _ := MeasureText(font, segText)
 				if isFolded {
-					w += 42 // "[ ... ]" バッジ分の幅
+					w += 42
 				}
 				if w > maxLineW {
 					maxLineW = w
@@ -868,7 +866,6 @@ func (pe *QPlainTextEdit) Draw(renderer *sdl.Renderer) {
 	pe.scrollY = clampFloat32(pe.scrollY, 0, maxY)
 	pe.scrollX = clampFloat32(pe.scrollX, 0, maxX)
 
-	// 1. テキスト領域背景
 	bg := palette.surface
 	if !pe.Enabled {
 		bg = palette.disabledSurface
@@ -880,7 +877,6 @@ func (pe *QPlainTextEdit) Draw(renderer *sdl.Renderer) {
 	renderer.RenderFillRect(&sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H})
 
 	gw := pe.gutterWidth(font)
-	// 2. 行番号・折り畳みガター背景（LineNumbers または CodeFolding が有効なときのみ描画）
 	if gw > 0 {
 		gutterBg := palette.window
 		renderer.SetDrawColor(gutterBg.R, gutterBg.G, gutterBg.B, gutterBg.A)
@@ -895,7 +891,6 @@ func (pe *QPlainTextEdit) Draw(renderer *sdl.Renderer) {
 		fontH := float32(font.Height())
 		prevClip, _ := renderer.ClipRect()
 
-		// 現在の論理行インデックスを特定
 		curBlock := 0
 		for _, ln := range lines {
 			if pe.cursorPos >= ln.startIdx && pe.cursorPos <= ln.endIdx {
@@ -904,7 +899,6 @@ func (pe *QPlainTextEdit) Draw(renderer *sdl.Renderer) {
 			}
 		}
 
-		// プレースホルダー
 		if len(pe.runes) == 0 && pe.editingText == "" && !pe.focused && pe.PlaceholderText != "" {
 			renderer.SetClipRect(&sdl.Rect{X: int32(textArea.X), Y: int32(textArea.Y), W: int32(textArea.W), H: int32(textArea.H)})
 			RenderText(renderer, font, pe.PlaceholderText, textArea.X+padX, textArea.Y+padY, palette.placeholder)
@@ -932,8 +926,6 @@ func (pe *QPlainTextEdit) Draw(renderer *sdl.Renderer) {
 
 				isCurrBlock := pe.focused && pe.HighlightCurrLine && ln.blockIndex == curBlock
 
-				// 行番号ガターの描画
-				// ガター内の行番号＋折り畳みアイコン描画
 				if (pe.LineNumbers || pe.CodeFolding) && gw > 0 && ln.isFirstSeg {
 					renderer.SetClipRect(&sdl.Rect{
 						X: int32(bounds.X + 1),
@@ -963,18 +955,15 @@ func (pe *QPlainTextEdit) Draw(renderer *sdl.Renderer) {
 						}
 						renderer.SetDrawColor(iconCol.R, iconCol.G, iconCol.B, iconCol.A)
 						if ln.isFolded {
-							// 折り畳み中：右向きシェブロン（›）
 							renderer.RenderLine(cx-2, cy-4, cx+2, cy)
 							renderer.RenderLine(cx+2, cy, cx-2, cy+4)
 						} else {
-							// 展開中：下向きシェブロン（⌄）
 							renderer.RenderLine(cx-4, cy-2, cx, cy+2)
 							renderer.RenderLine(cx, cy+2, cx+4, cy-2)
 						}
 					}
 				}
 
-				// テキスト行の描画
 				renderer.SetClipRect(&sdl.Rect{
 					X: int32(textArea.X),
 					Y: int32(textArea.Y),
@@ -1066,7 +1055,6 @@ func (pe *QPlainTextEdit) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 3. 縦・横スクロールバー描画
 	if vVis {
 		renderer.SetDrawColor(palette.window.R, palette.window.G, palette.window.B, 255)
 		renderer.RenderFillRect(&sdl.FRect{X: vTrack.X, Y: vTrack.Y, W: vTrack.W, H: vTrack.H})
@@ -1092,7 +1080,6 @@ func (pe *QPlainTextEdit) Draw(renderer *sdl.Renderer) {
 		renderer.RenderFillRect(&sdl.FRect{X: vTrack.X, Y: hTrack.Y, W: vTrack.W, H: hTrack.H})
 	}
 
-	// 4. 外枠線
 	if pe.focused && pe.Enabled {
 		renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, palette.accent.A)
 		renderer.RenderRect(&sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H})
@@ -1106,7 +1093,6 @@ func (pe *QPlainTextEdit) Draw(renderer *sdl.Renderer) {
 	}
 }
 
-// SetCodeFoldingEnabled はガターのコード折り畳み（アウトライン）表示を切り替えます。
 func (pe *QPlainTextEdit) SetCodeFolding(enable bool) {
 	pe.CodeFolding = enable
 	if !enable {
@@ -1147,7 +1133,6 @@ func (pe *QPlainTextEdit) UnfoldAll() {
 	pe.foldedBlocks = make(map[int]bool)
 }
 
-// computeFoldRanges は「折り畳み開始論理行 -> 終了論理行」のマップを返します（{...} とインデント階層の両対応）。
 func (pe *QPlainTextEdit) computeFoldRanges() map[int]int {
 	ranges := make(map[int]int)
 	if !pe.CodeFolding {
@@ -1156,7 +1141,6 @@ func (pe *QPlainTextEdit) computeFoldRanges() map[int]int {
 	rawLines := strings.Split(string(pe.runes), "\n")
 	n := len(rawLines)
 
-	// 1. 波括弧 { ... } によるブロック検出
 	var braceStack []int
 	for i, line := range rawLines {
 		inStr := false
@@ -1179,7 +1163,6 @@ func (pe *QPlainTextEdit) computeFoldRanges() map[int]int {
 		}
 	}
 
-	// 2. インデント階層によるブロック検出（{...} で未登録の行を補完）
 	indentOf := func(s string) (int, bool) {
 		trimmed := strings.TrimSpace(s)
 		if trimmed == "" || strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "#") {
@@ -1187,12 +1170,11 @@ func (pe *QPlainTextEdit) computeFoldRanges() map[int]int {
 		}
 		cnt := 0
 		for _, r := range s {
-			if r == ' ' {
+			switch r {
+			case ' ':
 				cnt++
-			} else if r == '\t' {
+			case '\t':
 				cnt += max(pe.TabStopSpaces, 2)
-			} else {
-				break
 			}
 		}
 		return cnt, true

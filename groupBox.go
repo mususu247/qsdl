@@ -2,7 +2,6 @@ package qsdl
 
 import "github.com/Zyko0/go-sdl3/sdl"
 
-// QGroupBox はタイトル付きの角丸カード枠内にウィジェットをまとめるコンテナです。
 type QGroupBox struct {
 	QBaseWidget
 	Title     string
@@ -34,7 +33,6 @@ func (g *QGroupBox) SetEnabled(enabled bool) {
 	g.Enabled = enabled
 }
 
-// SetCheckable はタイトル左端にチェックボックスを表示し、グループ全体の有効/無効を切り替えられるようにします。
 func (g *QGroupBox) SetCheckable(checkable bool) {
 	g.Checkable = checkable
 	if !checkable {
@@ -95,7 +93,6 @@ func (g *QGroupBox) HandleEvent(event *sdl.Event) bool {
 		return false
 	}
 
-	// Checkable の場合はタイトルのチェックボックス操作を優先判定
 	if g.Checkable {
 		cbRect := g.checkBoxRect()
 		switch event.Type {
@@ -158,12 +155,10 @@ func (g *QGroupBox) Draw(renderer *sdl.Renderer) {
 		H: frameH,
 	}
 
-	// 1. グループ内のカード背景塗りつぶし（周囲より少し浮き上がった落ち着いた面）
 	cardBg := palette.surface
 	if g.hasBackgroundColor {
 		cardBg = g.backgroundColor
 	} else if app := QApp(); app != nil && !app.IsDarkMode() {
-		// ライトモードではウィンドウ背景(#F0F0F0)よりわずかに明るい面(#F8F9FA)にする
 		cardBg = sdl.Color{R: 248, G: 249, B: 251, A: 255}
 	}
 	renderer.SetDrawColor(cardBg.R, cardBg.G, cardBg.B, cardBg.A)
@@ -174,14 +169,13 @@ func (g *QGroupBox) Draw(renderer *sdl.Renderer) {
 		H: max(frameRect.H-2, 0),
 	})
 
-	// 2. タイトル幅の計測
 	const leftStart float32 = 10
 	cursorX := bounds.X + leftStart
 	var titleText string
 	var titleW, titleH float32
 
 	if g.Checkable {
-		cursorX += 20 // チェックボックス分の幅
+		cursorX += 20
 	}
 	if g.Title != "" && font != nil {
 		availTitleW := max(bounds.W-(cursorX-bounds.X)-14, 0)
@@ -189,7 +183,6 @@ func (g *QGroupBox) Draw(renderer *sdl.Renderer) {
 		titleW, titleH = MeasureText(font, titleText)
 	}
 
-	// タイトル切り欠き範囲の算出
 	gapStart := bounds.X + leftStart - 4
 	gapEnd := gapStart
 	if g.Checkable {
@@ -199,10 +192,8 @@ func (g *QGroupBox) Draw(renderer *sdl.Renderer) {
 		gapEnd = cursorX + titleW + 6
 	}
 
-	// 3. Qt6 Fusion風・角丸＆立体ハイライト付き枠線の描画
 	l, t, r, b := frameRect.X, frameRect.Y, frameRect.X+frameRect.W-1, frameRect.Y+frameRect.H-1
 
-	// 内側ハイライト（上辺・左辺に1pxの明るい光沢線を入れてQt6らしさを出す）
 	hl := palette.buttonHighlight
 	renderer.SetDrawColor(hl.R, hl.G, hl.B, hl.A)
 	if gapEnd > gapStart {
@@ -217,14 +208,12 @@ func (g *QGroupBox) Draw(renderer *sdl.Renderer) {
 	}
 	renderer.RenderLine(l+1, t+2, l+1, b-2)
 
-	// メイン枠線（四隅を1px落とした角丸ステップ）
 	borderCol := palette.border
 	if g.Checkable && g.Checked && g.Enabled {
 		borderCol = palette.buttonBorder
 	}
 	renderer.SetDrawColor(borderCol.R, borderCol.G, borderCol.B, borderCol.A)
 
-	// 上辺（タイトル部分を切り欠く）
 	if gapEnd > gapStart {
 		if gapStart > l+1 {
 			renderer.RenderLine(l+1, t, gapStart, t)
@@ -235,12 +224,11 @@ func (g *QGroupBox) Draw(renderer *sdl.Renderer) {
 	} else {
 		renderer.RenderLine(l+1, t, r-1, t)
 	}
-	// 左辺・右辺・下辺
+
 	renderer.RenderLine(l, t+1, l, b-1)
 	renderer.RenderLine(r, t+1, r, b-1)
 	renderer.RenderLine(l+1, b, r-1, b)
 
-	// 4. チェックボックス（Checkable有効時）の描画
 	if g.Checkable {
 		cb := g.checkBoxRect()
 		cbRect := sdl.FRect{X: cb.X, Y: cb.Y, W: cb.W, H: cb.H}
@@ -269,7 +257,6 @@ func (g *QGroupBox) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 5. タイトルラベルの描画
 	if titleText != "" && font != nil {
 		titleColor := palette.text
 		if !g.Enabled {
@@ -281,12 +268,10 @@ func (g *QGroupBox) Draw(renderer *sdl.Renderer) {
 		RenderText(renderer, font, titleText, cursorX, textY, titleColor)
 	}
 
-	// 6. 子ウィジェットの描画
 	for _, child := range g.children {
 		child.Draw(renderer)
 	}
 
-	// グループ全体が無効（Enabled=false または Checkable で未チェック）の場合は半透明ベールで視覚的に無効化を示す
 	if !g.isContentActive() {
 		prevMode, _ := renderer.DrawBlendMode()
 		renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND)

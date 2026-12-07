@@ -6,7 +6,6 @@ import (
 	"github.com/Zyko0/go-sdl3/sdl"
 )
 
-// QWindow はトップレベルウィンドウを再現します
 type QWindow struct {
 	title         string
 	x, y          int32
@@ -33,7 +32,6 @@ func NewQWindow(title string, width, height int32) *QWindow {
 	}
 }
 
-// SetGeometry はウィンドウの位置とサイズを設定します。
 func (w *QWindow) SetGeometry(x, y, width, height int32) error {
 	if width <= 0 || height <= 0 {
 		return fmt.Errorf("window width and height must be positive")
@@ -60,13 +58,11 @@ func (w *QWindow) SetCentralWidget(widget QWidget) {
 	w.updateLayout()
 }
 
-// SetMenuBar はウィンドウ上端にメニューバーを配置します。
 func (w *QWindow) SetMenuBar(menuBar *QMenuBar) {
 	w.menuBar = menuBar
 	w.updateLayout()
 }
 
-// SetStatusBar はウィンドウ下端にステータスバーを配置します。
 func (w *QWindow) SetStatusBar(statusBar *QStatusBar) {
 	w.statusBar = statusBar
 	w.updateLayout()
@@ -241,7 +237,6 @@ func drawWidgetPopups(widget QWidget, renderer *sdl.Renderer, windowBounds QRect
 	}
 }
 
-// StartTextInput はこのウィンドウでのテキスト入力（IME含む）を有効化します
 func (w *QWindow) StartTextInput(area *sdl.Rect) {
 	if w.sdlWindow != nil {
 		if area != nil {
@@ -251,7 +246,6 @@ func (w *QWindow) StartTextInput(area *sdl.Rect) {
 	}
 }
 
-// StopTextInput はこのウィンドウでのテキスト入力を停止します
 func (w *QWindow) StopTextInput() {
 	if w.sdlWindow != nil {
 		w.sdlWindow.StopTextInput()

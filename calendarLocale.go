@@ -5,11 +5,10 @@ import (
 	"time"
 )
 
-// QCalendarLocale はカレンダーポップアップの曜日・年月タイトル・ボタン表記を定義します。
 type QCalendarLocale struct {
-	Weekdays   [7]string // 日曜(0)〜土曜(6)の7要素
+	Weekdays   [7]string
 	MonthNames [12]string
-	UseEnglish bool // true の場合は "Dec 2026" 形式、false は "2026年 12月" 形式
+	UseEnglish bool
 	TodayText  string
 	NowText    string
 }

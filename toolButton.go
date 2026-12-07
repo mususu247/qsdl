@@ -4,18 +4,16 @@ import (
 	"github.com/Zyko0/go-sdl3/sdl"
 )
 
-// QToolButtonPopupMode は Qt の QToolButton::ToolButtonPopupMode に相当します。
 type QToolButtonPopupMode int
 
 const (
-	QToolButtonDelayedPopup    QToolButtonPopupMode = iota // 長押しでメニュー展開
-	QToolButtonMenuButtonPopup                             // 右端の矢印領域クリックでメニュー展開
-	QToolButtonInstantPopup                                // ボタンクリックで即座にメニュー展開
+	QToolButtonDelayedPopup QToolButtonPopupMode = iota
+	QToolButtonMenuButtonPopup
+	QToolButtonInstantPopup
 )
 
 const toolButtonArrowAreaW float32 = 16
 
-// QToolButton はコンパクトなフラットボタンおよびドロップダウンメニュー付きボタンです。
 type QToolButton struct {
 	QBaseWidget
 	Text      string
@@ -169,14 +167,12 @@ func (b *QToolButton) HandleEvent(event *sdl.Event) bool {
 			return false
 		}
 
-		// InstantPopup モードは押下と同時にメニュー展開
 		if b.menu != nil && b.PopupMode == QToolButtonInstantPopup {
 			b.pressed = true
 			b.openMenu(QRect{})
 			return true
 		}
 
-		// MenuButtonPopup モードで右端矢印を押した場合
 		if arrowRect.W > 0 && arrowRect.Contains(be.X, be.Y) {
 			b.arrowPressed = true
 			b.openMenu(QRect{})
@@ -216,7 +212,6 @@ func (b *QToolButton) Draw(renderer *sdl.Renderer) {
 		return
 	}
 
-	// DelayedPopup モード時の長押しメニュー展開判定（400ms）
 	if b.Enabled && b.pressed && !b.popupOpen && b.menu != nil && b.PopupMode == QToolButtonDelayedPopup {
 		if sdl.Ticks()-b.pressStartTick >= 400 {
 			b.openMenu(QRect{})
@@ -228,7 +223,6 @@ func (b *QToolButton) Draw(renderer *sdl.Renderer) {
 	isChecked := b.Checkable && b.Checked
 	isActive := b.pressed || b.arrowPressed || b.popupOpen || isChecked
 
-	// 1. 背景と枠線（AutoRaise=true 時は通常フラット、ホバー／押下／ON時のみ描画）
 	showChrome := !b.AutoRaise || b.hovered || isActive
 	if showChrome {
 		bg := palette.button
@@ -252,7 +246,6 @@ func (b *QToolButton) Draw(renderer *sdl.Renderer) {
 
 		drawSoftRoundedRect(renderer, rect, bg, border)
 
-		// 非押下時の上端光沢ハイライト
 		if b.Enabled && !isActive && bounds.W > 4 && bounds.H > 3 {
 			hl := palette.buttonHighlight
 			renderer.SetDrawColor(hl.R, hl.G, hl.B, hl.A)
@@ -260,7 +253,6 @@ func (b *QToolButton) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 2. MenuButtonPopup モード時の右端ドロップダウン領域と区切り線
 	mainRect, arrowRect := b.splitRects(bounds)
 	textCol := palette.text
 	if !b.Enabled {
@@ -294,7 +286,6 @@ func (b *QToolButton) Draw(renderer *sdl.Renderer) {
 			)
 		}
 
-		// 小さい下向き矢印（▾）
 		cx := arrowRect.X + arrowRect.W/2
 		cy := arrowRect.Y + arrowRect.H/2
 		renderer.SetDrawColor(textCol.R, textCol.G, textCol.B, textCol.A)
@@ -304,7 +295,6 @@ func (b *QToolButton) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// 3. テキスト（および InstantPopup/DelayedPopup 時の右端小三角インジケーター）
 	font := b.ResolveFont()
 	if b.Text == "..." {
 		rightExtra := float32(0)
@@ -351,7 +341,6 @@ func (b *QToolButton) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	// InstantPopup / DelayedPopup 時の右下小三角インジケーター
 	if b.hasDropArrow() && arrowRect.W == 0 && bounds.W >= 24 {
 		cx := bounds.X + bounds.W - 8
 		cy := bounds.Y + bounds.H/2 + 1
@@ -361,13 +350,11 @@ func (b *QToolButton) Draw(renderer *sdl.Renderer) {
 	}
 }
 
-// --- ポップアップメニュー最前面制御（QWindow と自動連動） ---
-
 func (b *QToolButton) handlePopupEvent(event *sdl.Event, windowBounds QRect) bool {
 	if b.menu == nil || !b.popupOpen {
 		return false
 	}
-	// 初回表示時にウィンドウ境界に合わせて再配置
+
 	if b.menu.windowBounds != windowBounds {
 		bounds := b.GetBounds()
 		b.menu.PopupAt(bounds.X, bounds.Y+bounds.H+1, windowBounds)

@@ -30,7 +30,6 @@ type tbLinkHit struct {
 	href string
 }
 
-// QTextBrowser はリンク・簡易マークダウン・履歴移動に対応したリッチテキスト閲覧ウィジェットです。
 type QTextBrowser struct {
 	QBaseWidget
 	OpenExternalLinks bool
@@ -54,7 +53,6 @@ type QTextBrowser struct {
 	cursorDef   *sdl.Cursor
 	handActive  bool
 
-	// テキスト選択（コピー用）
 	plainRunes   []rune
 	selStart     int
 	selEnd       int
@@ -94,7 +92,6 @@ func (tb *QTextBrowser) SetPlainText(text string) {
 	tb.rebuildPlainRunes()
 }
 
-// SetMarkdown は見出し(#)・太字(**)・リンク([text](url))・区切り線(---)を含むテキストを表示します。
 func (tb *QTextBrowser) SetMarkdown(md string) {
 	tb.rawText = md
 	tb.isMarkdown = true
@@ -171,7 +168,6 @@ func (tb *QTextBrowser) rebuildPlainRunes() {
 	tb.plainRunes = []rune(sb.String())
 }
 
-// parseInlineSpans は [表示名](URL) と **太字** をスパン列に分解します。
 func parseInlineSpans(line string, isHeading bool) []tbSpan {
 	var spans []tbSpan
 	rem := line
@@ -180,7 +176,7 @@ func parseInlineSpans(line string, isHeading bool) []tbSpan {
 		boldIdx := strings.Index(rem, "**")
 
 		nextIdx := -1
-		mode := 0 // 1:link, 2:bold
+		mode := 0
 		if linkIdx >= 0 && (boldIdx < 0 || linkIdx < boldIdx) {
 			nextIdx = linkIdx
 			mode = 1
@@ -288,7 +284,7 @@ func (tb *QTextBrowser) wrapVisualLines(font *ttf.Font, availW float32) ([]tbVis
 
 	for bIdx, blk := range blocks {
 		if bIdx > 0 {
-			runeCursor++ // '\n'
+			runeCursor++
 		}
 		if blk.isRule {
 			wrapped = append(wrapped, tbVisualLine{isRule: true, height: 14, plainStart: runeCursor, plainEnd: runeCursor})
@@ -538,7 +534,6 @@ func (tb *QTextBrowser) Draw(renderer *sdl.Renderer) {
 	}
 	palette := currentPalette()
 
-	// 1. 背景
 	bg := palette.surface
 	if tb.hasBackgroundColor {
 		bg = tb.backgroundColor
@@ -551,7 +546,6 @@ func (tb *QTextBrowser) Draw(renderer *sdl.Renderer) {
 	const padX float32 = 12
 	const padY float32 = 8
 
-	// まずスクロールバー有無を仮算出して折り返し幅を決める
 	_, approxH := tb.wrapVisualLines(font, max(bounds.W-padX*2-14, 0))
 	vVis, _, _, vMaxY := tb.scrollBarMetrics(approxH)
 	tb.scrollY = clampFloat32(tb.scrollY, 0, vMaxY)
@@ -598,7 +592,6 @@ func (tb *QTextBrowser) Draw(renderer *sdl.Renderer) {
 
 			textY := curY + (ln.height-fontH)/2
 
-			// 全選択ハイライト背景
 			if hasSel && tb.selEnd > ln.plainStart && tb.selStart < ln.plainEnd {
 				renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, 255)
 				renderer.RenderFillRect(&sdl.FRect{X: bounds.X + padX, Y: textY, W: availW, H: fontH})
@@ -624,12 +617,10 @@ func (tb *QTextBrowser) Draw(renderer *sdl.Renderer) {
 
 				RenderText(renderer, font, sp.text, curX, textY, tc)
 
-				// 見出し・太字の疑似ボールド（+0.6px重ね描き）
 				if sp.isHeading || sp.isBold {
 					RenderText(renderer, font, sp.text, curX+0.6, textY, tc)
 				}
 
-				// ハイパーリンクの下線とヒット矩形登録
 				if sp.href != "" {
 					underY := textY + fontH - 1
 					renderer.SetDrawColor(tc.R, tc.G, tc.B, tc.A)
@@ -657,7 +648,6 @@ func (tb *QTextBrowser) Draw(renderer *sdl.Renderer) {
 		restoreClip(renderer, prevClip)
 	}
 
-	// 2. 縦スクロールバー
 	if vVis {
 		renderer.SetDrawColor(palette.window.R, palette.window.G, palette.window.B, 255)
 		renderer.RenderFillRect(&sdl.FRect{X: vTrack.X, Y: vTrack.Y, W: vTrack.W, H: vTrack.H})
@@ -669,7 +659,7 @@ func (tb *QTextBrowser) Draw(renderer *sdl.Renderer) {
 		renderer.SetDrawColor(sbCol.R, sbCol.G, sbCol.B, sbCol.A)
 		renderer.RenderFillRect(&sdl.FRect{X: vThumb.X + 1, Y: vThumb.Y, W: vThumb.W - 2, H: vThumb.H})
 	}
-	// 3. 外枠線
+
 	border := palette.border
 	if tb.focused {
 		border = palette.accent

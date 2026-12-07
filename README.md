@@ -1,5 +1,5 @@
 # qsdl 
-SDL(ver3) on Qt6 
+qt6 on SDL(ver3)
 
 ## Input Widget
 Support for Japanese IME input has been added.
@@ -25,7 +25,7 @@ like Qt6 Widget
 12. QListWidget
 13. QTreeWidget
 14. QTableWidget
-15. GroupBox
+15. QGroupBox
 16. QScrollArea
 17. QToolBar
 18. QToolButton

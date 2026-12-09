@@ -39,6 +39,16 @@ func (a *QAction) SetEnabled(enabled bool)     { a.Enabled = enabled }
 func (a *QAction) SetVisible(visible bool)     { a.Visible = visible }
 func (a *QAction) Menu() *QMenu                { return a.subMenu }
 
+func (a *QAction) SetMenu(menu *QMenu) {
+	if a == nil {
+		return
+	}
+	a.subMenu = menu
+	if menu != nil && a.Text == "" {
+		a.Text = menu.Title
+	}
+}
+
 func (a *QAction) SetCheckable(checkable bool) {
 	if a == nil {
 		return
@@ -201,8 +211,44 @@ func (m *QMenu) AddMenu(title string) *QMenu {
 	return sub
 }
 
+func (m *QMenu) AddMenuObject(sub *QMenu) *QAction {
+	if sub == nil {
+		return nil
+	}
+	action := &QAction{
+		Text:    sub.Title,
+		Enabled: true,
+		Visible: true,
+		subMenu: sub,
+	}
+	m.actions = append(m.actions, action)
+	return action
+}
+
 func (m *QMenu) AddSeparator() {
 	m.actions = append(m.actions, &QAction{Visible: true, separator: true})
+}
+
+func (m *QMenu) InsertMenu(before *QAction, sub *QMenu) *QAction {
+	if sub == nil {
+		return nil
+	}
+	action := &QAction{
+		Text:    sub.Title,
+		Enabled: true,
+		Visible: true,
+		subMenu: sub,
+	}
+	if before != nil {
+		for i, a := range m.actions {
+			if a == before {
+				m.actions = append(m.actions[:i], append([]*QAction{action}, m.actions[i:]...)...)
+				return action
+			}
+		}
+	}
+	m.actions = append(m.actions, action)
+	return action
 }
 
 func (m *QMenu) PopupAt(x, y float32, windowBounds QRect) {

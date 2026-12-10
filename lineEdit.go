@@ -65,6 +65,7 @@ type QLineEdit struct {
 	ReturnPressed QSignal[struct{}]
 }
 
+// 68 Line.
 func NewQLineEdit(placeholder string) *QLineEdit {
 	return &QLineEdit{
 		PlaceholderText: placeholder,
@@ -77,14 +78,17 @@ func NewQLineEdit(placeholder string) *QLineEdit {
 	}
 }
 
+// 81 Line.
 func (e *QLineEdit) Text() string {
 	return string(e.runes)
 }
 
+// 86 Line.
 func (e *QLineEdit) SetAlignment(align QAlignment) {
 	e.Alignment = align
 }
 
+// 91 Line.
 func (e *QLineEdit) SetClearButtonEnabled(enabled bool) {
 	e.clearButtonEnabled = enabled
 	if !enabled {
@@ -93,10 +97,12 @@ func (e *QLineEdit) SetClearButtonEnabled(enabled bool) {
 	}
 }
 
+// 100 Line.
 func (e *QLineEdit) hasClearButton() bool {
 	return e.clearButtonEnabled && len(e.runes) > 0
 }
 
+// 105 Line.
 func (e *QLineEdit) clearButtonBounds(bounds QRect) QRect {
 	const padX float32 = 10
 	const size float32 = 16
@@ -108,12 +114,14 @@ func (e *QLineEdit) clearButtonBounds(bounds QRect) QRect {
 	}
 }
 
+// 117 Line.
 func (e *QLineEdit) SetEchoMode(mode QEchoMode) {
 	e.echoMode = mode
 	e.scrollX = 0
 	e.echoRevealUntil = make([]time.Time, len(e.runes))
 }
 
+// 124 Line.
 func (e *QLineEdit) displayText(text string, start int) string {
 	runes := []rune(text)
 	switch e.echoMode {
@@ -135,10 +143,12 @@ func (e *QLineEdit) displayText(text string, start int) string {
 	}
 }
 
+// 146 Line.
 func (e *QLineEdit) clearEchoReveal() {
 	e.echoRevealUntil = make([]time.Time, len(e.runes))
 }
 
+// 151 Line.
 func (e *QLineEdit) SetText(text string) {
 	e.runes = []rune(text)
 	if len(e.runes) > int(e.maxLength) {
@@ -151,10 +161,12 @@ func (e *QLineEdit) SetText(text string) {
 	e.TextChanged.Emit(e.Text())
 }
 
+// 164 Line.
 func (e *QLineEdit) SetPlaceholderText(text string) {
 	e.PlaceholderText = text
 }
 
+// 169 Line.
 func (e *QLineEdit) SetMaxLength(maxLength int16) {
 	if maxLength < 0 {
 		maxLength = 0
@@ -174,6 +186,7 @@ func (e *QLineEdit) SetMaxLength(maxLength int16) {
 	}
 }
 
+// 189 Line.
 func (e *QLineEdit) SetReadOnly(readOnly bool) {
 	e.ReadOnly = readOnly
 	if readOnly {
@@ -199,6 +212,7 @@ func (e *QLineEdit) SetReadOnly(readOnly bool) {
 	}
 }
 
+// 215 Line.
 func (e *QLineEdit) SetFocus(focused bool, winID sdl.WindowID) {
 	if e.focused == focused {
 		if focused {
@@ -207,6 +221,7 @@ func (e *QLineEdit) SetFocus(focused bool, winID sdl.WindowID) {
 		}
 		return
 	}
+	wasFocused := e.focused
 	e.focused = focused
 	e.inputWindowID = winID
 	e.hasInputWindow = focused
@@ -215,12 +230,17 @@ func (e *QLineEdit) SetFocus(focused bool, winID sdl.WindowID) {
 	}
 
 	if app := QApp(); app != nil {
+		if focused {
+			app.setFocusedInput(e)
+		} else if app.focusedInput == e {
+			app.focusedInput = nil
+		}
 		if win := app.WindowByID(winID); win != nil {
 			if focused && e.Enabled && !e.ReadOnly {
 				b := e.GetBounds()
 				area := &sdl.Rect{X: int32(b.X), Y: int32(b.Y), W: int32(b.W), H: int32(b.H)}
 				win.StartTextInput(area)
-			} else {
+			} else if wasFocused && app.focusedInput == nil {
 				e.editingText = ""
 				e.selAnchor = -1
 				win.StopTextInput()
@@ -229,10 +249,12 @@ func (e *QLineEdit) SetFocus(focused bool, winID sdl.WindowID) {
 	}
 }
 
+// 252 Line.
 func (e *QLineEdit) hasSelection() bool {
 	return e.selAnchor >= 0 && e.selAnchor != e.cursorPos
 }
 
+// 257 Line.
 func (e *QLineEdit) selectionRange() (int, int) {
 	if !e.hasSelection() {
 		return e.cursorPos, e.cursorPos
@@ -243,6 +265,7 @@ func (e *QLineEdit) selectionRange() (int, int) {
 	return e.cursorPos, e.selAnchor
 }
 
+// 268 Line.
 func (e *QLineEdit) deleteSelection() {
 	if !e.hasSelection() {
 		return
@@ -254,6 +277,7 @@ func (e *QLineEdit) deleteSelection() {
 	e.clearEchoReveal()
 }
 
+// 280 Line.
 func (e *QLineEdit) insertRunesAtCursor(ins []rune) {
 	if e.hasSelection() {
 		e.deleteSelection()
@@ -290,6 +314,7 @@ func (e *QLineEdit) insertRunesAtCursor(ins []rune) {
 	e.TextChanged.Emit(e.Text())
 }
 
+// 317 Line.
 func (e *QLineEdit) HandleEvent(event *sdl.Event) bool {
 	if !e.Enabled {
 		return false
@@ -541,6 +566,7 @@ func (e *QLineEdit) HandleEvent(event *sdl.Event) bool {
 	return false
 }
 
+// 569 Line.
 func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 	bounds := e.GetBounds()
 	if bounds.W <= 0 || bounds.H <= 0 {
@@ -804,6 +830,7 @@ func (e *QLineEdit) Draw(renderer *sdl.Renderer) {
 	}
 }
 
+// 833 Line.
 func (e *QLineEdit) findClosestCursorPos(font *ttf.Font, baseX, clickX float32) int {
 	if font == nil || clickX <= baseX || len(e.runes) == 0 {
 		return 0
@@ -821,6 +848,7 @@ func (e *QLineEdit) findClosestCursorPos(font *ttf.Font, baseX, clickX float32) 
 	return bestPos
 }
 
+// 851 Line.
 func restoreClip(renderer *sdl.Renderer, prev sdl.Rect) {
 	if prev.W > 0 && prev.H > 0 {
 		renderer.SetClipRect(&prev)
@@ -829,6 +857,7 @@ func restoreClip(renderer *sdl.Renderer, prev sdl.Rect) {
 	}
 }
 
+// 860 Line.
 func clampInt(v, minV, maxV int) int {
 	if v < minV {
 		return minV
@@ -839,6 +868,7 @@ func clampInt(v, minV, maxV int) int {
 	return v
 }
 
+// 871 Line.
 func (e *QLineEdit) Clear() {
 	if len(e.runes) == 0 && e.editingText == "" {
 		return
@@ -849,6 +879,7 @@ func (e *QLineEdit) Clear() {
 	e.scrollX = 0
 }
 
+// 882 Line.
 func (e *QLineEdit) SelectAll() {
 	if len(e.runes) == 0 {
 		return
@@ -857,10 +888,12 @@ func (e *QLineEdit) SelectAll() {
 	e.cursorPos = len(e.runes)
 }
 
+// 891 Line.
 func (e *QLineEdit) HasSelectedText() bool {
 	return e.hasSelection()
 }
 
+// 896 Line.
 func (e *QLineEdit) SelectedText() string {
 	if !e.hasSelection() {
 		return ""
@@ -869,12 +902,14 @@ func (e *QLineEdit) SelectedText() string {
 	return string(e.runes[s:end])
 }
 
+// 905 Line.
 func (e *QLineEdit) AddAction(text string, pos QLineEditActionPosition) *QAction {
 	act := NewQAction(text)
 	e.AddActionObject(act, pos)
 	return act
 }
 
+// 912 Line.
 func (e *QLineEdit) AddActionObject(action *QAction, pos QLineEditActionPosition) {
 	if action == nil {
 		return
@@ -885,6 +920,7 @@ func (e *QLineEdit) AddActionObject(action *QAction, pos QLineEditActionPosition
 	})
 }
 
+// 923 Line.
 func (e *QLineEdit) updateActionRects(bounds QRect) (leftInset, rightInset float32) {
 	font := e.ResolveFont()
 	const padEdge float32 = 6
@@ -923,4 +959,13 @@ func (e *QLineEdit) updateActionRects(bounds QRect) (leftInset, rightInset float
 	leftInset = max(curL-bounds.X, 10.0)
 	rightInset = max((bounds.X+bounds.W)-curR, 10.0)
 	return leftInset, rightInset
+}
+
+// 964 Line.
+func (e *QLineEdit) clearFocusOnly() {
+	e.focused = false
+	e.hasInputWindow = false
+	e.editingText = ""
+	e.selAnchor = -1
+	e.clearEchoReveal()
 }

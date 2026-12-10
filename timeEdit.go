@@ -48,6 +48,7 @@ type QTimeEdit struct {
 	TimeChanged QSignal[time.Time]
 }
 
+// 51 Line.
 func normalizeTimeOnly(t time.Time) time.Time {
 	if t.IsZero() {
 		now := time.Now()
@@ -56,10 +57,12 @@ func normalizeTimeOnly(t time.Time) time.Time {
 	return time.Date(2000, 1, 1, t.Hour(), t.Minute(), t.Second(), 0, time.Local)
 }
 
+// 60 Line.
 func NewQTimeEdit() *QTimeEdit {
 	return NewQTimeEditWithTime(time.Now())
 }
 
+// 65 Line.
 func NewQTimeEditWithTime(t time.Time) *QTimeEdit {
 	nt := normalizeTimeOnly(t)
 	return &QTimeEdit{
@@ -71,8 +74,10 @@ func NewQTimeEditWithTime(t time.Time) *QTimeEdit {
 	}
 }
 
+// 77 Line.
 func (te *QTimeEdit) Time() time.Time { return te.tm }
 
+// 80 Line.
 func (te *QTimeEdit) SetDisplaySeconds(show bool) {
 	te.DisplaySeconds = show
 	if !show && te.activeSec == timeSecSecond {
@@ -80,6 +85,7 @@ func (te *QTimeEdit) SetDisplaySeconds(show bool) {
 	}
 }
 
+// 88 Line.
 func (te *QTimeEdit) SetMinimumTime(minT time.Time) {
 	te.minTime = normalizeTimeOnly(minT)
 	if te.maxTime.Before(te.minTime) {
@@ -88,6 +94,7 @@ func (te *QTimeEdit) SetMinimumTime(minT time.Time) {
 	te.SetTime(te.tm)
 }
 
+// 97 Line.
 func (te *QTimeEdit) SetMaximumTime(maxT time.Time) {
 	te.maxTime = normalizeTimeOnly(maxT)
 	if te.minTime.After(te.maxTime) {
@@ -96,6 +103,7 @@ func (te *QTimeEdit) SetMaximumTime(maxT time.Time) {
 	te.SetTime(te.tm)
 }
 
+// 106 Line.
 func (te *QTimeEdit) SetTimeRange(minT, maxT time.Time) {
 	mn := normalizeTimeOnly(minT)
 	mx := normalizeTimeOnly(maxT)
@@ -107,6 +115,7 @@ func (te *QTimeEdit) SetTimeRange(minT, maxT time.Time) {
 	te.SetTime(te.tm)
 }
 
+// 118 Line.
 func (te *QTimeEdit) SetTime(newTime time.Time) {
 	nt := normalizeTimeOnly(newTime)
 	if nt.Before(te.minTime) {
@@ -122,6 +131,7 @@ func (te *QTimeEdit) SetTime(newTime time.Time) {
 	te.TimeChanged.Emit(te.tm)
 }
 
+// 134 Line.
 func (te *QTimeEdit) SetEnabled(enabled bool) {
 	te.Enabled = enabled
 	if !enabled {
@@ -132,6 +142,7 @@ func (te *QTimeEdit) SetEnabled(enabled bool) {
 	}
 }
 
+// 145 Line.
 func (te *QTimeEdit) stepSection(delta int) {
 	h, m, s := te.tm.Hour(), te.tm.Minute(), te.tm.Second()
 	switch te.activeSec {
@@ -145,6 +156,7 @@ func (te *QTimeEdit) stepSection(delta int) {
 	te.SetTime(time.Date(2000, 1, 1, h, m, s, 0, time.Local))
 }
 
+// 159 Line.
 func (te *QTimeEdit) stepButtonRects(bounds QRect) (upRect, downRect QRect) {
 	bx := bounds.X + bounds.W - timeEditStepBtnW - 1
 	halfH := max((bounds.H-2)/2, 0)
@@ -153,6 +165,7 @@ func (te *QTimeEdit) stepButtonRects(bounds QRect) (upRect, downRect QRect) {
 	return upRect, downRect
 }
 
+// 168 Line.
 func (te *QTimeEdit) sectionLayouts(bounds QRect) []timeSectionLayout {
 	font := te.ResolveFont()
 
@@ -188,11 +201,19 @@ func (te *QTimeEdit) sectionLayouts(bounds QRect) []timeSectionLayout {
 	return parts
 }
 
+// 204 Line.
 func (te *QTimeEdit) resetDigitInput() {
 	te.digitBuffer = 0
 	te.digitCount = 0
 }
 
+// 210 Line.
+func (te *QTimeEdit) clearFocusOnly() {
+	te.focused = false
+	te.resetDigitInput()
+}
+
+// 216 Line.
 func (te *QTimeEdit) applyDigitKey(digit int) {
 	te.digitBuffer = te.digitBuffer*10 + digit
 	te.digitCount++
@@ -224,6 +245,7 @@ func (te *QTimeEdit) applyDigitKey(digit int) {
 	}
 }
 
+// 248 Line.
 func (te *QTimeEdit) maxSection() timeSection {
 	if te.DisplaySeconds {
 		return timeSecSecond
@@ -231,6 +253,7 @@ func (te *QTimeEdit) maxSection() timeSection {
 	return timeSecMinute
 }
 
+// 256 Line.
 func (te *QTimeEdit) HandleEvent(event *sdl.Event) bool {
 	if !te.Enabled {
 		return false
@@ -259,6 +282,9 @@ func (te *QTimeEdit) HandleEvent(event *sdl.Event) bool {
 		}
 		if bounds.Contains(be.X, be.Y) {
 			te.focused = true
+			if app := QApp(); app != nil {
+				app.setFocusedInput(te)
+			}
 			te.resetDigitInput()
 
 			if !te.ReadOnly && upRect.Contains(be.X, be.Y) {
@@ -290,8 +316,13 @@ func (te *QTimeEdit) HandleEvent(event *sdl.Event) bool {
 			return true
 		}
 
-		te.focused = false
-		te.resetDigitInput()
+		if te.focused {
+			te.focused = false
+			te.resetDigitInput()
+			if app := QApp(); app != nil && app.focusedInput == te {
+				app.focusedInput = nil
+			}
+		}
 
 	case sdl.EVENT_MOUSE_BUTTON_UP:
 		if event.MouseButtonEvent().Button == uint8(sdl.BUTTON_LEFT) && te.pressedBtn != 0 {
@@ -317,6 +348,14 @@ func (te *QTimeEdit) HandleEvent(event *sdl.Event) bool {
 		}
 		ke := event.KeyboardEvent()
 		switch ke.Key {
+		case sdl.K_HOME:
+			te.resetDigitInput()
+			te.activeSec = timeSecHour
+			return true
+		case sdl.K_END:
+			te.resetDigitInput()
+			te.activeSec = te.maxSection()
+			return true
 		case sdl.K_LEFT:
 			te.resetDigitInput()
 			if te.activeSec > timeSecHour {
@@ -350,6 +389,8 @@ func (te *QTimeEdit) HandleEvent(event *sdl.Event) bool {
 	}
 	return false
 }
+
+// 393 Line.
 func (te *QTimeEdit) Draw(renderer *sdl.Renderer) {
 	bounds := te.GetBounds()
 	if bounds.W <= 0 || bounds.H <= 0 {
@@ -443,6 +484,7 @@ func (te *QTimeEdit) Draw(renderer *sdl.Renderer) {
 	}
 }
 
+// 487 Line.
 func (te *QTimeEdit) drawStepButton(renderer *sdl.Renderer, r QRect, isUp, enabled, hovered, pressed bool, palette qThemePalette) {
 	if r.W <= 0 || r.H <= 0 {
 		return

@@ -36,6 +36,7 @@ type QDoubleSpinBox struct {
 	ValueChanged QSignal[float64]
 }
 
+// 39 Line.
 func NewQDoubleSpinBox() *QDoubleSpinBox {
 	return &QDoubleSpinBox{
 		Enabled:    true,
@@ -47,24 +48,29 @@ func NewQDoubleSpinBox() *QDoubleSpinBox {
 	}
 }
 
+// 51 Line.
 func (s *QDoubleSpinBox) Value() float64 { return s.value }
 
+// 54 Line.
 func (s *QDoubleSpinBox) roundToDecimals(v float64) float64 {
 	prec := clampInt(s.Decimals, 0, 10)
 	pow := math.Pow(10, float64(prec))
 	return math.Round(v*pow) / pow
 }
 
+// 61 Line.
 func (s *QDoubleSpinBox) formatValue() string {
 	prec := clampInt(s.Decimals, 0, 10)
 	return strconv.FormatFloat(s.value, 'f', prec, 64)
 }
 
+// 67 Line.
 func (s *QDoubleSpinBox) SetDecimals(prec int) {
 	s.Decimals = clampInt(prec, 0, 10)
 	s.SetValue(s.value)
 }
 
+// 73 Line.
 func (s *QDoubleSpinBox) SetRange(minVal, maxVal float64) {
 	if maxVal < minVal {
 		maxVal = minVal
@@ -74,6 +80,7 @@ func (s *QDoubleSpinBox) SetRange(minVal, maxVal float64) {
 	s.SetValue(s.value)
 }
 
+// 83 Line.
 func (s *QDoubleSpinBox) SetMinimum(minVal float64) {
 	s.Minimum = minVal
 	if s.Maximum < minVal {
@@ -82,6 +89,7 @@ func (s *QDoubleSpinBox) SetMinimum(minVal float64) {
 	s.SetValue(s.value)
 }
 
+// 92 Line.
 func (s *QDoubleSpinBox) SetMaximum(maxVal float64) {
 	s.Maximum = maxVal
 	if s.Minimum > maxVal {
@@ -90,15 +98,18 @@ func (s *QDoubleSpinBox) SetMaximum(maxVal float64) {
 	s.SetValue(s.value)
 }
 
+// 101 Line.
 func (s *QDoubleSpinBox) SetSingleStep(step float64) {
 	if step > 0 {
 		s.SingleStep = step
 	}
 }
 
+// 108 Line.
 func (s *QDoubleSpinBox) SetPrefix(prefix string) { s.Prefix = prefix }
 func (s *QDoubleSpinBox) SetSuffix(suffix string) { s.Suffix = suffix }
 
+// 112 Line.
 func (s *QDoubleSpinBox) SetEnabled(enabled bool) {
 	s.Enabled = enabled
 	if !enabled {
@@ -110,6 +121,7 @@ func (s *QDoubleSpinBox) SetEnabled(enabled bool) {
 	}
 }
 
+// 124 Line.
 func (s *QDoubleSpinBox) SetValue(val float64) {
 	if val < s.Minimum {
 		val = s.Minimum
@@ -129,16 +141,19 @@ func (s *QDoubleSpinBox) SetValue(val float64) {
 	s.ValueChanged.Emit(s.value)
 }
 
+// 144 Line.
 func (s *QDoubleSpinBox) StepUp() {
 	s.commitEditText()
 	s.SetValue(s.value + s.SingleStep)
 }
 
+// 150 Line.
 func (s *QDoubleSpinBox) StepDown() {
 	s.commitEditText()
 	s.SetValue(s.value - s.SingleStep)
 }
 
+// 156 Line.
 func (s *QDoubleSpinBox) buttonRects(bounds QRect) (upRect, downRect QRect) {
 	bx := bounds.X + bounds.W - spinBoxButtonW - 1
 	halfH := max((bounds.H-2)/2, 0)
@@ -147,6 +162,13 @@ func (s *QDoubleSpinBox) buttonRects(bounds QRect) (upRect, downRect QRect) {
 	return upRect, downRect
 }
 
+// 165 Line.
+func (s *QDoubleSpinBox) clearFocusOnly() {
+	s.commitEditText()
+	s.focused = false
+}
+
+// 171 Line.
 func (s *QDoubleSpinBox) startEditing(winID sdl.WindowID) {
 	if s.ReadOnly || !s.Enabled {
 		return
@@ -156,14 +178,18 @@ func (s *QDoubleSpinBox) startEditing(winID sdl.WindowID) {
 		s.editRunes = []rune(s.formatValue())
 		s.editCursor = len(s.editRunes)
 	}
-	if app := QApp(); app != nil && winID != 0 {
-		if win := app.WindowByID(winID); win != nil {
-			b := s.GetBounds()
-			win.StartTextInput(&sdl.Rect{X: int32(b.X), Y: int32(b.Y), W: int32(b.W), H: int32(b.H)})
+	if app := QApp(); app != nil {
+		app.setFocusedInput(s)
+		if winID != 0 {
+			if win := app.WindowByID(winID); win != nil {
+				b := s.GetBounds()
+				win.StartTextInput(&sdl.Rect{X: int32(b.X), Y: int32(b.Y), W: int32(b.W), H: int32(b.H)})
+			}
 		}
 	}
 }
 
+// 192 Line.
 func (s *QDoubleSpinBox) commitEditText() {
 	if !s.editing {
 		return
@@ -178,6 +204,7 @@ func (s *QDoubleSpinBox) commitEditText() {
 	}
 }
 
+// 207 Line.
 func (s *QDoubleSpinBox) HandleEvent(event *sdl.Event) bool {
 	if !s.Enabled {
 		return false
@@ -206,7 +233,11 @@ func (s *QDoubleSpinBox) HandleEvent(event *sdl.Event) bool {
 		}
 		if bounds.Contains(be.X, be.Y) {
 			s.focused = true
+			if app := QApp(); app != nil {
+				app.setFocusedInput(s)
+			}
 			if !s.ReadOnly && upRect.Contains(be.X, be.Y) {
+				s.commitEditText()
 				s.pressedBtn = 1
 				s.pressStartTick = sdl.Ticks()
 				s.lastRepeatTick = s.pressStartTick
@@ -214,6 +245,7 @@ func (s *QDoubleSpinBox) HandleEvent(event *sdl.Event) bool {
 				return true
 			}
 			if !s.ReadOnly && downRect.Contains(be.X, be.Y) {
+				s.commitEditText()
 				s.pressedBtn = -1
 				s.pressStartTick = sdl.Ticks()
 				s.lastRepeatTick = s.pressStartTick
@@ -228,8 +260,13 @@ func (s *QDoubleSpinBox) HandleEvent(event *sdl.Event) bool {
 			s.commitEditText()
 			s.focused = false
 			if app := QApp(); app != nil {
-				if win := app.WindowByID(be.WindowID); win != nil {
-					win.StopTextInput()
+				if app.focusedInput == s {
+					app.focusedInput = nil
+				}
+				if app.focusedInput == nil {
+					if win := app.WindowByID(be.WindowID); win != nil {
+						win.StopTextInput()
+					}
 				}
 			}
 		}
@@ -330,6 +367,8 @@ func (s *QDoubleSpinBox) HandleEvent(event *sdl.Event) bool {
 	}
 	return false
 }
+
+// 371 Line.
 func (s *QDoubleSpinBox) Draw(renderer *sdl.Renderer) {
 	bounds := s.GetBounds()
 	if bounds.W <= 0 || bounds.H <= 0 {
@@ -409,6 +448,18 @@ func (s *QDoubleSpinBox) Draw(renderer *sdl.Renderer) {
 				disp = ElideTextTTF(font, disp, textAreaW)
 				tw, _ := MeasureText(font, disp)
 				tx := max(bounds.X+padX, bounds.X+padX+textAreaW-tw)
+
+				if s.focused && s.Enabled {
+					renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, 255)
+					renderer.RenderFillRect(&sdl.FRect{
+						X: tx - 3,
+						Y: textY,
+						W: tw + 6,
+						H: fontH,
+					})
+					textColor = selectionTextColor()
+				}
+
 				RenderText(renderer, font, disp, tx, textY, textColor)
 			}
 
@@ -429,6 +480,7 @@ func (s *QDoubleSpinBox) Draw(renderer *sdl.Renderer) {
 	}
 }
 
+// 483 Line.
 func (s *QDoubleSpinBox) drawStepButton(
 	renderer *sdl.Renderer,
 	r QRect,

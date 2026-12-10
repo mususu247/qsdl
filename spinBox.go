@@ -36,6 +36,7 @@ type QSpinBox struct {
 	ValueChanged QSignal[int]
 }
 
+// 39 Line.
 func NewQSpinBox() *QSpinBox {
 	return &QSpinBox{
 		Enabled:    true,
@@ -46,8 +47,10 @@ func NewQSpinBox() *QSpinBox {
 	}
 }
 
+// 50 Line.
 func (s *QSpinBox) Value() int { return s.value }
 
+// 53 Line.
 func (s *QSpinBox) SetRange(minVal, maxVal int) {
 	if maxVal < minVal {
 		maxVal = minVal
@@ -57,6 +60,7 @@ func (s *QSpinBox) SetRange(minVal, maxVal int) {
 	s.SetValue(s.value)
 }
 
+// 63 Line.
 func (s *QSpinBox) SetMinimum(minVal int) {
 	s.Minimum = minVal
 	if s.Maximum < minVal {
@@ -65,6 +69,7 @@ func (s *QSpinBox) SetMinimum(minVal int) {
 	s.SetValue(s.value)
 }
 
+// 72 Line.
 func (s *QSpinBox) SetMaximum(maxVal int) {
 	s.Maximum = maxVal
 	if s.Minimum > maxVal {
@@ -73,15 +78,18 @@ func (s *QSpinBox) SetMaximum(maxVal int) {
 	s.SetValue(s.value)
 }
 
+// 81 Line.
 func (s *QSpinBox) SetSingleStep(step int) {
 	if step > 0 {
 		s.SingleStep = step
 	}
 }
 
+// 88 Line.
 func (s *QSpinBox) SetPrefix(prefix string) { s.Prefix = prefix }
 func (s *QSpinBox) SetSuffix(suffix string) { s.Suffix = suffix }
 
+// 92 Line.
 func (s *QSpinBox) SetEnabled(enabled bool) {
 	s.Enabled = enabled
 	if !enabled {
@@ -93,6 +101,7 @@ func (s *QSpinBox) SetEnabled(enabled bool) {
 	}
 }
 
+// 104 Line.
 func (s *QSpinBox) SetValue(val int) {
 	clamped := clampInt(val, s.Minimum, s.Maximum)
 	if s.value == clamped {
@@ -106,16 +115,19 @@ func (s *QSpinBox) SetValue(val int) {
 	s.ValueChanged.Emit(s.value)
 }
 
+// 118 Line.
 func (s *QSpinBox) StepUp() {
 	s.commitEditText()
 	s.SetValue(s.value + s.SingleStep)
 }
 
+// 124 Line.
 func (s *QSpinBox) StepDown() {
 	s.commitEditText()
 	s.SetValue(s.value - s.SingleStep)
 }
 
+// 130 Line.
 func (s *QSpinBox) buttonRects(bounds QRect) (upRect, downRect QRect) {
 	bx := bounds.X + bounds.W - spinBoxButtonW - 1
 	halfH := max((bounds.H-2)/2, 0)
@@ -124,6 +136,13 @@ func (s *QSpinBox) buttonRects(bounds QRect) (upRect, downRect QRect) {
 	return upRect, downRect
 }
 
+// 139 Line.
+func (s *QSpinBox) clearFocusOnly() {
+	s.commitEditText()
+	s.focused = false
+}
+
+// 145 Line.
 func (s *QSpinBox) startEditing(winID sdl.WindowID) {
 	if s.ReadOnly || !s.Enabled {
 		return
@@ -133,14 +152,18 @@ func (s *QSpinBox) startEditing(winID sdl.WindowID) {
 		s.editRunes = []rune(strconv.Itoa(s.value))
 		s.editCursor = len(s.editRunes)
 	}
-	if app := QApp(); app != nil && winID != 0 {
-		if win := app.WindowByID(winID); win != nil {
-			b := s.GetBounds()
-			win.StartTextInput(&sdl.Rect{X: int32(b.X), Y: int32(b.Y), W: int32(b.W), H: int32(b.H)})
+	if app := QApp(); app != nil {
+		app.setFocusedInput(s)
+		if winID != 0 {
+			if win := app.WindowByID(winID); win != nil {
+				b := s.GetBounds()
+				win.StartTextInput(&sdl.Rect{X: int32(b.X), Y: int32(b.Y), W: int32(b.W), H: int32(b.H)})
+			}
 		}
 	}
 }
 
+// 166 Line.
 func (s *QSpinBox) commitEditText() {
 	if !s.editing {
 		return
@@ -155,6 +178,7 @@ func (s *QSpinBox) commitEditText() {
 	}
 }
 
+// 181 Line.
 func (s *QSpinBox) HandleEvent(event *sdl.Event) bool {
 	if !s.Enabled {
 		return false
@@ -183,7 +207,11 @@ func (s *QSpinBox) HandleEvent(event *sdl.Event) bool {
 		}
 		if bounds.Contains(be.X, be.Y) {
 			s.focused = true
+			if app := QApp(); app != nil {
+				app.setFocusedInput(s)
+			}
 			if !s.ReadOnly && upRect.Contains(be.X, be.Y) {
+				s.commitEditText()
 				s.pressedBtn = 1
 				s.pressStartTick = sdl.Ticks()
 				s.lastRepeatTick = s.pressStartTick
@@ -191,6 +219,7 @@ func (s *QSpinBox) HandleEvent(event *sdl.Event) bool {
 				return true
 			}
 			if !s.ReadOnly && downRect.Contains(be.X, be.Y) {
+				s.commitEditText()
 				s.pressedBtn = -1
 				s.pressStartTick = sdl.Ticks()
 				s.lastRepeatTick = s.pressStartTick
@@ -205,8 +234,13 @@ func (s *QSpinBox) HandleEvent(event *sdl.Event) bool {
 			s.commitEditText()
 			s.focused = false
 			if app := QApp(); app != nil {
-				if win := app.WindowByID(be.WindowID); win != nil {
-					win.StopTextInput()
+				if app.focusedInput == s {
+					app.focusedInput = nil
+				}
+				if app.focusedInput == nil {
+					if win := app.WindowByID(be.WindowID); win != nil {
+						win.StopTextInput()
+					}
 				}
 			}
 		}
@@ -303,6 +337,7 @@ func (s *QSpinBox) HandleEvent(event *sdl.Event) bool {
 	return false
 }
 
+// 340 Line.
 func (s *QSpinBox) Draw(renderer *sdl.Renderer) {
 	bounds := s.GetBounds()
 	if bounds.W <= 0 || bounds.H <= 0 {
@@ -383,9 +418,21 @@ func (s *QSpinBox) Draw(renderer *sdl.Renderer) {
 				tw, _ := MeasureText(font, disp)
 
 				tx := max(bounds.X+padX, bounds.X+padX+textAreaW-tw)
+
+				// フォーカス中（up/downボタンや矢印キー操作中）は数値部分をハイライトして現在のスピンボックスを明示
+				if s.focused && s.Enabled {
+					renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, 255)
+					renderer.RenderFillRect(&sdl.FRect{
+						X: tx - 3,
+						Y: textY,
+						W: tw + 6,
+						H: fontH,
+					})
+					textColor = selectionTextColor()
+				}
+
 				RenderText(renderer, font, disp, tx, textY, textColor)
 			}
-
 			restoreClip(renderer, prevClip)
 		}
 	}
@@ -403,6 +450,7 @@ func (s *QSpinBox) Draw(renderer *sdl.Renderer) {
 	}
 }
 
+// 453 Line.
 func (s *QSpinBox) drawStepButton(
 	renderer *sdl.Renderer,
 	r QRect,

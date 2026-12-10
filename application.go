@@ -36,6 +36,7 @@ type QApplication struct {
 	LastWindowClosed QSignal[struct{}]
 	AboutToQuit      QSignal[struct{}]
 	DarkModeChanged  QSignal[bool]
+	focusedInput     interface{ clearFocusOnly() }
 
 	sdlCloser       interface{ Unload() }
 	ttfCloser       interface{ Unload() }
@@ -305,4 +306,11 @@ func (a *QApplication) FontFile() string {
 		return ""
 	}
 	return a.fontMgr.fontPath
+}
+
+func (a *QApplication) setFocusedInput(w interface{ clearFocusOnly() }) {
+	if a.focusedInput != nil && a.focusedInput != w {
+		a.focusedInput.clearFocusOnly()
+	}
+	a.focusedInput = w
 }

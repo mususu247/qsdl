@@ -19,6 +19,24 @@ type QSpacerItem struct {
 	vPolicy QSizePolicy
 }
 
+type QWidgetSizePolicy struct {
+	Horizontal QSizePolicy
+	Vertical   QSizePolicy
+}
+
+const (
+	QSizePolicyPreferred QSizePolicy = iota + 2
+	QSizePolicyMinimum
+	QSizePolicyMaximum
+)
+
+func NewQSizePolicy(horizontal, vertical QSizePolicy) QWidgetSizePolicy {
+	return QWidgetSizePolicy{
+		Horizontal: horizontal,
+		Vertical:   vertical,
+	}
+}
+
 func NewQSpacerItem(w, h float32, hPolicy, vPolicy QSizePolicy) *QSpacerItem {
 	return &QSpacerItem{
 		width:   w,

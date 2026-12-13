@@ -52,12 +52,14 @@ func (it *QListWidgetItem) IsChecked() bool {
 
 type QListWidget struct {
 	QBaseWidget
-	items           []*QListWidgetItem
-	currentRow      int
-	hoveredRow      int
-	focused         bool
-	rowHeight       float32
-	alternatingRows bool
+	items                []*QListWidgetItem
+	currentRow           int
+	hoveredRow           int
+	focused              bool
+	rowHeight            float32
+	alternatingRows      bool
+	AlternatingRowColors bool
+	SortingEnabled       bool
 
 	scrollY          float32
 	draggingScroll   bool
@@ -82,6 +84,27 @@ func NewQListWidget() *QListWidget {
 		hoveredRow:   -1,
 		rowHeight:    28,
 		lastClickRow: -1,
+	}
+}
+
+func (l *QListWidget) SetAlternatingRowColors(enable bool) {
+	l.AlternatingRowColors = enable
+}
+
+func (l *QListWidget) SetSortingEnabled(enable bool) {
+	l.SortingEnabled = enable
+	if enable {
+		l.SortItems()
+	}
+}
+
+func (l *QListWidget) SortItems() {
+	for i := 0; i < len(l.items)-1; i++ {
+		for j := i + 1; j < len(l.items); j++ {
+			if l.items[i].Text > l.items[j].Text {
+				l.items[i], l.items[j] = l.items[j], l.items[i]
+			}
+		}
 	}
 }
 
@@ -140,7 +163,6 @@ func (l *QListWidget) SetRowHeight(h float32) {
 		l.rowHeight = h
 	}
 }
-func (l *QListWidget) SetAlternatingRowColors(enable bool) { l.alternatingRows = enable }
 
 func (l *QListWidget) Item(row int) *QListWidgetItem {
 	if row < 0 || row >= len(l.items) {

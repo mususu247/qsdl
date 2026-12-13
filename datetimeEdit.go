@@ -46,7 +46,7 @@ type QDateTimeEdit struct {
 
 	hoveredBtn  int
 	pressedBtn  int
-	popupOpen   bool
+	popupWin    *QPopupWindow
 	viewYear    int
 	viewMonth   time.Month
 	calHoverDay int
@@ -57,7 +57,6 @@ type QDateTimeEdit struct {
 	TimeChanged     QSignal[time.Time]
 }
 
-// 60 Line.
 func normalizeDateTime(t time.Time) time.Time {
 	if t.IsZero() {
 		now := time.Now()
@@ -66,12 +65,10 @@ func normalizeDateTime(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, t.Location())
 }
 
-// 69 Line.
 func NewQDateTimeEdit() *QDateTimeEdit {
 	return NewQDateTimeEditWithDateTime(time.Now())
 }
 
-// 74 Line.
 func NewQDateTimeEditWithDateTime(t time.Time) *QDateTimeEdit {
 	ndt := normalizeDateTime(t)
 	return &QDateTimeEdit{
@@ -86,20 +83,17 @@ func NewQDateTimeEditWithDateTime(t time.Time) *QDateTimeEdit {
 	}
 }
 
-// 89 Line.
 func (w *QDateTimeEdit) DateTime() time.Time { return w.dt }
 func (w *QDateTimeEdit) Date() time.Time     { return normalizeDate(w.dt) }
 func (w *QDateTimeEdit) Time() time.Time     { return normalizeTimeOnly(w.dt) }
 
-// 94 Line.
 func (w *QDateTimeEdit) SetCalendarPopup(enable bool) {
 	w.CalendarPopup = enable
 	if !enable {
-		w.popupOpen = false
+		w.closeCalendarPopup()
 	}
 }
 
-// 102 Line.
 func (w *QDateTimeEdit) SetDisplaySeconds(show bool) {
 	w.DisplaySeconds = show
 	if !show && w.activeSec == dtSecSecond {
@@ -107,7 +101,6 @@ func (w *QDateTimeEdit) SetDisplaySeconds(show bool) {
 	}
 }
 
-// 110 Line.
 func (w *QDateTimeEdit) SetMinimumDateTime(minT time.Time) {
 	w.minDT = normalizeDateTime(minT)
 	if w.maxDT.Before(w.minDT) {
@@ -116,7 +109,6 @@ func (w *QDateTimeEdit) SetMinimumDateTime(minT time.Time) {
 	w.SetDateTime(w.dt)
 }
 
-// 119 Line.
 func (w *QDateTimeEdit) SetMaximumDateTime(maxT time.Time) {
 	w.maxDT = normalizeDateTime(maxT)
 	if w.minDT.After(w.maxDT) {
@@ -125,7 +117,6 @@ func (w *QDateTimeEdit) SetMaximumDateTime(maxT time.Time) {
 	w.SetDateTime(w.dt)
 }
 
-// 128 Line.
 func (w *QDateTimeEdit) SetDateTimeRange(minT, maxT time.Time) {
 	mn := normalizeDateTime(minT)
 	mx := normalizeDateTime(maxT)
@@ -137,19 +128,16 @@ func (w *QDateTimeEdit) SetDateTimeRange(minT, maxT time.Time) {
 	w.SetDateTime(w.dt)
 }
 
-// 140 Line.
 func (w *QDateTimeEdit) SetDate(d time.Time) {
 	nd := normalizeDate(d)
 	w.SetDateTime(time.Date(nd.Year(), nd.Month(), nd.Day(), w.dt.Hour(), w.dt.Minute(), w.dt.Second(), 0, w.dt.Location()))
 }
 
-// 146目.
 func (w *QDateTimeEdit) SetTime(t time.Time) {
 	nt := normalizeTimeOnly(t)
 	w.SetDateTime(time.Date(w.dt.Year(), w.dt.Month(), w.dt.Day(), nt.Hour(), nt.Minute(), nt.Second(), 0, w.dt.Location()))
 }
 
-// 152 Line.
 func (w *QDateTimeEdit) SetDateTime(newDT time.Time) {
 	ndt := normalizeDateTime(newDT)
 	if ndt.Before(w.minDT) {
@@ -175,19 +163,42 @@ func (w *QDateTimeEdit) SetDateTime(newDT time.Time) {
 	}
 }
 
-// 178 Line.
 func (w *QDateTimeEdit) SetEnabled(enabled bool) {
 	w.Enabled = enabled
 	if !enabled {
 		w.hovered = false
 		w.hoveredBtn = 0
 		w.pressedBtn = 0
-		w.popupOpen = false
+		w.closeCalendarPopup()
 		w.focused = false
 	}
 }
 
-// 190 Line.
+func (w *QDateTimeEdit) SetDateSeparator(sep string) {
+	if sep == "" {
+		sep = DateSepSlash
+	}
+	w.DateSeparator = sep
+}
+
+func (w *QDateTimeEdit) dateSeparator() string {
+	if w.DateSeparator == "" {
+		return DateSepSlash
+	}
+	return w.DateSeparator
+}
+
+func (w *QDateTimeEdit) SetCalendarLocale(loc QCalendarLocale) {
+	w.CalendarLocale = loc
+}
+
+func (w *QDateTimeEdit) calendarLocale() QCalendarLocale {
+	if w.CalendarLocale.Weekdays[0] == "" {
+		return CalendarLocaleJA
+	}
+	return w.CalendarLocale
+}
+
 func (w *QDateTimeEdit) maxSection() dateTimeSection {
 	if w.DisplaySeconds {
 		return dtSecSecond
@@ -195,7 +206,6 @@ func (w *QDateTimeEdit) maxSection() dateTimeSection {
 	return dtSecMinute
 }
 
-// 198 Line.
 func (w *QDateTimeEdit) stepSection(delta int) {
 	y, m, d := w.dt.Year(), w.dt.Month(), w.dt.Day()
 	hr, mn, sc := w.dt.Hour(), w.dt.Minute(), w.dt.Second()
@@ -226,7 +236,6 @@ func (w *QDateTimeEdit) stepSection(delta int) {
 	w.SetDateTime(time.Date(y, m, d, hr, mn, sc, 0, loc))
 }
 
-// 229 Line.
 func (w *QDateTimeEdit) rightControlsRects(bounds QRect) (upRect, downRect, calRect QRect) {
 	curRight := bounds.X + bounds.W - 1
 	if w.CalendarPopup {
@@ -254,7 +263,6 @@ func (w *QDateTimeEdit) rightControlsRects(bounds QRect) (upRect, downRect, calR
 	return upRect, downRect, calRect
 }
 
-// 257 Line.
 func (w *QDateTimeEdit) resetDigitInput() {
 	w.digitBuffer = 0
 	w.digitCount = 0
@@ -262,11 +270,53 @@ func (w *QDateTimeEdit) resetDigitInput() {
 
 func (w *QDateTimeEdit) clearFocusOnly() {
 	w.focused = false
-	w.popupOpen = false
+	w.closeCalendarPopup()
 	w.resetDigitInput()
 }
 
-// 263 Line.
+func (w *QDateTimeEdit) sectionLayouts(bounds QRect) []dtSectionLayout {
+	font := w.ResolveFont()
+	dateSep := w.dateSeparator()
+
+	parts := []dtSectionLayout{
+		{sec: dtSecYear, text: fmt.Sprintf("%04d", w.dt.Year()), sep: dateSep},
+		{sec: dtSecMonth, text: fmt.Sprintf("%02d", int(w.dt.Month())), sep: dateSep},
+		{sec: dtSecDay, text: fmt.Sprintf("%02d", w.dt.Day()), sep: " "},
+		{sec: dtSecHour, text: fmt.Sprintf("%02d", w.dt.Hour()), sep: ":"},
+		{sec: dtSecMinute, text: fmt.Sprintf("%02d", w.dt.Minute()), sep: ""},
+	}
+	if w.DisplaySeconds {
+		parts[4].sep = ":"
+		parts = append(parts, dtSectionLayout{sec: dtSecSecond, text: fmt.Sprintf("%02d", w.dt.Second()), sep: ""})
+	}
+
+	const padX float32 = 6
+	curX := bounds.X + padX
+
+	for i := range parts {
+		pw := float32(len(parts[i].text)) * 8
+		if font != nil {
+			pw, _ = MeasureText(font, parts[i].text)
+		}
+		parts[i].x = curX
+		parts[i].w = pw
+		curX += pw
+
+		if parts[i].sep != "" {
+			sw := float32(len(parts[i].sep)) * 8
+			if font != nil {
+				sw, _ = MeasureText(font, parts[i].sep)
+			}
+			if parts[i].sep == " " {
+				curX += sw + 2
+			} else {
+				curX += sw
+			}
+		}
+	}
+	return parts
+}
+
 func (w *QDateTimeEdit) applyDigitKey(digit int) {
 	w.digitBuffer = w.digitBuffer*10 + digit
 	w.digitCount++
@@ -329,7 +379,6 @@ func (w *QDateTimeEdit) applyDigitKey(digit int) {
 	}
 }
 
-// 326 Line.
 func (w *QDateTimeEdit) HandleEvent(event *sdl.Event) bool {
 	if !w.Enabled {
 		return false
@@ -367,10 +416,10 @@ func (w *QDateTimeEdit) HandleEvent(event *sdl.Event) bool {
 
 			if w.CalendarPopup && calRect.Contains(be.X, be.Y) {
 				w.pressedBtn = 2
-				w.popupOpen = !w.popupOpen
-				if w.popupOpen {
-					w.viewYear = w.dt.Year()
-					w.viewMonth = w.dt.Month()
+				if w.popupWin != nil {
+					w.closeCalendarPopup()
+				} else {
+					w.openCalendarPopup()
 				}
 				return true
 			}
@@ -384,7 +433,6 @@ func (w *QDateTimeEdit) HandleEvent(event *sdl.Event) bool {
 				w.stepSection(-1)
 				return true
 			}
-
 			layouts := w.sectionLayouts(bounds)
 			for i, item := range layouts {
 				rightEdge := item.x + item.w + 3
@@ -398,24 +446,21 @@ func (w *QDateTimeEdit) HandleEvent(event *sdl.Event) bool {
 			}
 			return true
 		}
-
-		if !w.popupOpen && w.focused {
+		if w.popupWin == nil && w.focused {
 			w.focused = false
 			w.resetDigitInput()
 			if app := QApp(); app != nil && app.focusedInput == w {
 				app.focusedInput = nil
 			}
 		}
-
 	case sdl.EVENT_MOUSE_BUTTON_UP:
 		if event.MouseButtonEvent().Button == uint8(sdl.BUTTON_LEFT) && w.pressedBtn != 0 {
 			w.pressedBtn = 0
 			return true
 		}
-
 	case sdl.EVENT_MOUSE_WHEEL:
 		we := event.MouseWheelEvent()
-		if !w.ReadOnly && (w.hovered || w.focused) && !w.popupOpen {
+		if !w.ReadOnly && (w.hovered || w.focused) && w.popupWin == nil {
 			w.resetDigitInput()
 			if we.Y > 0 {
 				w.stepSection(1)
@@ -424,9 +469,8 @@ func (w *QDateTimeEdit) HandleEvent(event *sdl.Event) bool {
 			}
 			return true
 		}
-
 	case sdl.EVENT_KEY_DOWN:
-		if !w.focused || w.popupOpen {
+		if !w.focused || w.popupWin != nil {
 			return false
 		}
 		ke := event.KeyboardEvent()
@@ -465,7 +509,11 @@ func (w *QDateTimeEdit) HandleEvent(event *sdl.Event) bool {
 			return true
 		case sdl.K_F4:
 			if w.CalendarPopup {
-				w.popupOpen = !w.popupOpen
+				if w.popupWin != nil {
+					w.closeCalendarPopup()
+				} else {
+					w.openCalendarPopup()
+				}
 			}
 			return true
 		}
@@ -477,7 +525,6 @@ func (w *QDateTimeEdit) HandleEvent(event *sdl.Event) bool {
 	return false
 }
 
-// 460 Line.
 func (w *QDateTimeEdit) Draw(renderer *sdl.Renderer) {
 	bounds := w.GetBounds()
 	if bounds.W <= 0 || bounds.H <= 0 {
@@ -512,7 +559,7 @@ func (w *QDateTimeEdit) Draw(renderer *sdl.Renderer) {
 		if !w.Enabled {
 			calBg = palette.disabledSurface
 			iconCol = palette.disabledText
-		} else if w.popupOpen || w.pressedBtn == 2 {
+		} else if w.popupWin != nil || w.pressedBtn == 2 {
 			calBg = palette.buttonPressed
 			iconCol = palette.accent
 		} else if w.hoveredBtn == 2 {
@@ -580,7 +627,7 @@ func (w *QDateTimeEdit) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	if (w.focused || w.popupOpen) && w.Enabled {
+	if (w.focused || w.popupWin != nil) && w.Enabled {
 		renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, palette.accent.A)
 		renderer.RenderRect(rect)
 		renderer.RenderRect(&sdl.FRect{X: bounds.X + 1, Y: bounds.Y + 1, W: bounds.W - 2, H: bounds.H - 2})
@@ -593,7 +640,6 @@ func (w *QDateTimeEdit) Draw(renderer *sdl.Renderer) {
 	}
 }
 
-// 576 Line.
 func (w *QDateTimeEdit) drawMiniStepBtn(renderer *sdl.Renderer, r QRect, isUp, enabled, hovered, pressed bool, palette qThemePalette) {
 	if r.W <= 0 || r.H <= 0 {
 		return
@@ -629,37 +675,49 @@ func (w *QDateTimeEdit) drawMiniStepBtn(renderer *sdl.Renderer, r QRect, isUp, e
 	}
 }
 
-// 612 Line.
-func (w *QDateTimeEdit) calendarPopupRect(windowBounds QRect) QRect {
-	if !w.popupOpen || windowBounds.W <= 0 || windowBounds.H <= 0 {
-		return QRect{}
+func (w *QDateTimeEdit) openCalendarPopup() {
+	if !w.CalendarPopup || !w.Enabled {
+		return
 	}
+	var owner *QWindow
+	if app := QApp(); app != nil {
+		owner = app.ActiveWindow()
+	}
+	if owner == nil {
+		return
+	}
+	w.closeCalendarPopup()
+	w.viewYear = w.dt.Year()
+	w.viewMonth = w.dt.Month()
 	bounds := w.GetBounds()
-	const popW float32 = 248
-	const popH float32 = 246
-
-	x := clampFloat32(bounds.X, windowBounds.X, max(windowBounds.X, windowBounds.X+windowBounds.W-popW))
-	y := bounds.Y + bounds.H + 2
-	if y+popH > windowBounds.Y+windowBounds.H {
-		y = max(windowBounds.Y, bounds.Y-popH-2)
+	pw, err := NewQPopupWindow(owner, nil, int32(bounds.X), int32(bounds.Y+bounds.H+2), 248, 246, w)
+	if err == nil {
+		w.popupWin = pw
 	}
-	return QRect{X: x, Y: y, W: popW, H: popH}
 }
 
-// 629 Line.
-func (w *QDateTimeEdit) handlePopupEvent(event *sdl.Event, windowBounds QRect) bool {
-	if !w.popupOpen || !w.Enabled {
+func (w *QDateTimeEdit) closeCalendarPopup() {
+	if w.popupWin != nil {
+		pw := w.popupWin
+		w.popupWin = nil
+		pw.Close()
+	}
+}
+
+func (w *QDateTimeEdit) HandlePopupEvent(event *sdl.Event) bool {
+	if w.popupWin == nil || !w.Enabled {
 		return false
 	}
-	pop := w.calendarPopupRect(windowBounds)
-	prevBtn := QRect{X: pop.X + 8, Y: pop.Y + 8, W: 26, H: 24}
-	nextBtn := QRect{X: pop.X + pop.W - 34, Y: pop.Y + 8, W: 26, H: 24}
-	nowBtn := QRect{X: pop.X + pop.W - 64, Y: pop.Y + pop.H - 30, W: 54, H: 22}
+	const popW float32 = 248
+	const popH float32 = 246
+	prevBtn := QRect{X: 8, Y: 8, W: 26, H: 24}
+	nextBtn := QRect{X: popW - 34, Y: 8, W: 26, H: 24}
+	nowBtn := QRect{X: popW - 64, Y: popH - 30, W: 54, H: 22}
 
-	gridX := pop.X + 10
-	gridY := pop.Y + 62
-	cellW := (pop.W - 20) / 7
-	cellH := float32(24)
+	const gridX float32 = 10
+	const gridY float32 = 62
+	cellW := (popW - 20) / 7
+	const cellH float32 = 24
 
 	firstWeekday := int(time.Date(w.viewYear, w.viewMonth, 1, 0, 0, 0, 0, time.Local).Weekday())
 	totalDays := daysInMonth(w.viewYear, w.viewMonth)
@@ -691,19 +749,12 @@ func (w *QDateTimeEdit) handlePopupEvent(event *sdl.Event, windowBounds QRect) b
 		} else {
 			w.calHoverDay = dayAt(me.X, me.Y)
 		}
-		return pop.Contains(me.X, me.Y)
+		return true
 
 	case sdl.EVENT_MOUSE_BUTTON_DOWN:
 		be := event.MouseButtonEvent()
 		if be.Button != uint8(sdl.BUTTON_LEFT) {
 			return false
-		}
-		if !pop.Contains(be.X, be.Y) {
-			if !w.GetBounds().Contains(be.X, be.Y) {
-				w.popupOpen = false
-				w.focused = false
-			}
-			return true
 		}
 		if prevBtn.Contains(be.X, be.Y) {
 			nt := time.Date(w.viewYear, w.viewMonth-1, 1, 0, 0, 0, 0, time.Local)
@@ -719,54 +770,48 @@ func (w *QDateTimeEdit) handlePopupEvent(event *sdl.Event, windowBounds QRect) b
 			if !w.ReadOnly {
 				w.SetDateTime(time.Now())
 			}
-			w.popupOpen = false
+			w.closeCalendarPopup()
 			return true
 		}
 		if day := dayAt(be.X, be.Y); day > 0 {
 			if !w.ReadOnly {
 				w.SetDate(time.Date(w.viewYear, w.viewMonth, day, 0, 0, 0, 0, w.dt.Location()))
 			}
-			w.popupOpen = false
+			w.closeCalendarPopup()
 			return true
 		}
 		return true
 
 	case sdl.EVENT_KEY_DOWN:
 		if event.KeyboardEvent().Key == sdl.K_ESCAPE {
-			w.popupOpen = false
+			w.closeCalendarPopup()
 			return true
 		}
 	}
 	return false
 }
 
-// 723 Line.
-func (w *QDateTimeEdit) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
-	pop := w.calendarPopupRect(windowBounds)
-	if pop.W <= 0 || pop.H <= 0 {
-		return
-	}
+func (w *QDateTimeEdit) DrawPopup(renderer *sdl.Renderer, localBounds QRect) {
 	palette := currentPalette()
 	font := w.ResolveFont()
 
-	drawMenuShadow(renderer, pop)
-
-	renderer.SetDrawColor(palette.menu.R, palette.menu.G, palette.menu.B, palette.menu.A)
-	renderer.RenderFillRect(&sdl.FRect{X: pop.X, Y: pop.Y, W: pop.W, H: pop.H})
-	renderer.SetDrawColor(palette.menuBorder.R, palette.menuBorder.G, palette.menuBorder.B, palette.menuBorder.A)
-	renderer.RenderRect(&sdl.FRect{X: pop.X, Y: pop.Y, W: pop.W, H: pop.H})
+	renderer.SetDrawColor(palette.menu.R, palette.menu.G, palette.menu.B, 255)
+	renderer.RenderFillRect(&sdl.FRect{X: 0, Y: 0, W: localBounds.W, H: localBounds.H})
+	renderer.SetDrawColor(palette.menuBorder.R, palette.menuBorder.G, palette.menuBorder.B, 255)
+	renderer.RenderRect(&sdl.FRect{X: 0, Y: 0, W: localBounds.W, H: localBounds.H})
 
 	if font == nil {
 		return
 	}
 
-	prevBtn := sdl.FRect{X: pop.X + 8, Y: pop.Y + 8, W: 26, H: 24}
-	nextBtn := sdl.FRect{X: pop.X + pop.W - 34, Y: pop.Y + 8, W: 26, H: 24}
+	prevBtn := sdl.FRect{X: 8, Y: 8, W: 26, H: 24}
+	nextBtn := sdl.FRect{X: localBounds.W - 34, Y: 8, W: 26, H: 24}
 
 	prevFill := palette.button
 	if w.calHoverNav == -1 {
 		prevFill = palette.buttonHover
 	}
+
 	drawSoftRoundedRect(renderer, prevBtn, prevFill, palette.border)
 	pw, ph := MeasureText(font, "<")
 	RenderText(renderer, font, "<", prevBtn.X+(prevBtn.W-pw)/2, prevBtn.Y+(prevBtn.H-ph)/2, palette.text)
@@ -775,18 +820,18 @@ func (w *QDateTimeEdit) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
 	if w.calHoverNav == 1 {
 		nextFill = palette.buttonHover
 	}
+
 	drawSoftRoundedRect(renderer, nextBtn, nextFill, palette.border)
 	nw, nh := MeasureText(font, ">")
 	RenderText(renderer, font, ">", nextBtn.X+(nextBtn.W-nw)/2, nextBtn.Y+(nextBtn.H-nh)/2, palette.text)
 
 	loc := w.calendarLocale()
-
 	ymTitle := loc.formatYearMonth(w.viewYear, w.viewMonth)
 	tw, th := MeasureText(font, ymTitle)
-	RenderText(renderer, font, ymTitle, pop.X+(pop.W-tw)/2, pop.Y+8+(24-th)/2, palette.text)
+	RenderText(renderer, font, ymTitle, (localBounds.W-tw)/2, 8+(24-th)/2, palette.text)
 
-	gridX := pop.X + 10
-	cellW := (pop.W - 20) / 7
+	const gridX float32 = 10
+	cellW := (localBounds.W - 20) / 7
 	for c, wd := range loc.Weekdays {
 		ww, wh := MeasureText(font, wd)
 		wCol := palette.placeholder
@@ -796,11 +841,11 @@ func (w *QDateTimeEdit) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
 		case 6:
 			wCol = palette.accent
 		}
-		RenderText(renderer, font, wd, gridX+float32(c)*cellW+(cellW-ww)/2, pop.Y+38+(20-wh)/2, wCol)
+		RenderText(renderer, font, wd, gridX+float32(c)*cellW+(cellW-ww)/2, 38+(20-wh)/2, wCol)
 	}
 
-	gridY := pop.Y + 62
-	cellH := float32(24)
+	const gridY float32 = 62
+	const cellH float32 = 24
 	firstWeekday := int(time.Date(w.viewYear, w.viewMonth, 1, 0, 0, 0, 0, time.Local).Weekday())
 	totalDays := daysInMonth(w.viewYear, w.viewMonth)
 	today := normalizeDate(time.Now())
@@ -813,7 +858,6 @@ func (w *QDateTimeEdit) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
 		cx := gridX + float32(col)*cellW
 		cy := gridY + float32(row)*cellH
 		cRect := sdl.FRect{X: cx + 1, Y: cy + 1, W: cellW - 2, H: cellH - 2}
-
 		curDate := time.Date(w.viewYear, w.viewMonth, day, 0, 0, 0, 0, w.dt.Location())
 		isSelected := curDate.Equal(selectedDay)
 		isToday := curDate.Equal(today)
@@ -831,6 +875,7 @@ func (w *QDateTimeEdit) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
 		dayStr := fmt.Sprintf("%d", day)
 		dw, dh := MeasureText(font, dayStr)
 		dCol := palette.text
+
 		if isSelected {
 			dCol = selectionTextColor()
 		} else if col == 0 {
@@ -839,89 +884,30 @@ func (w *QDateTimeEdit) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
 		RenderText(renderer, font, dayStr, cx+(cellW-dw)/2, cy+(cellH-dh)/2, dCol)
 	}
 
-	nowRect := sdl.FRect{X: pop.X + pop.W - 64, Y: pop.Y + pop.H - 30, W: 54, H: 22}
+	nowRect := sdl.FRect{X: localBounds.W - 64, Y: localBounds.H - 30, W: 54, H: 22}
 	nFill := palette.button
 	if w.calHoverNav == 2 {
 		nFill = palette.buttonHover
 	}
+
 	drawSoftRoundedRect(renderer, nowRect, nFill, palette.border)
 	nowLabel := loc.NowText
 	if nowLabel == "" {
 		nowLabel = "Now"
 	}
+
 	nw2, nh2 := MeasureText(font, nowLabel)
 	RenderText(renderer, font, nowLabel, nowRect.X+(nowRect.W-nw2)/2, nowRect.Y+(nowRect.H-nh2)/2, palette.text)
 }
 
-// 836 Line.
-func (w *QDateTimeEdit) SetDateSeparator(sep string) {
-	if sep == "" {
-		sep = DateSepSlash
-	}
-	w.DateSeparator = sep
+func (w *QDateTimeEdit) OnPopupClosed() {
+	w.popupWin = nil
 }
 
-// 844 Line.
-func (w *QDateTimeEdit) dateSeparator() string {
-	if w.DateSeparator == "" {
-		return DateSepSlash
+func (w *QDateTimeEdit) SizeHint() (float32, float32) {
+	h := float32(32)
+	if font := w.ResolveFont(); font != nil {
+		h = max(float32(font.Height())+12, 28)
 	}
-	return w.DateSeparator
-}
-
-// 852 Line.
-func (w *QDateTimeEdit) SetCalendarLocale(loc QCalendarLocale) {
-	w.CalendarLocale = loc
-}
-
-// 857 Line.
-func (w *QDateTimeEdit) calendarLocale() QCalendarLocale {
-	if w.CalendarLocale.Weekdays[0] == "" {
-		return CalendarLocaleJA
-	}
-	return w.CalendarLocale
-}
-
-// 865 Line.
-func (w *QDateTimeEdit) sectionLayouts(bounds QRect) []dtSectionLayout {
-	font := w.ResolveFont()
-	dateSep := w.dateSeparator()
-
-	parts := []dtSectionLayout{
-		{sec: dtSecYear, text: fmt.Sprintf("%04d", w.dt.Year()), sep: dateSep},
-		{sec: dtSecMonth, text: fmt.Sprintf("%02d", int(w.dt.Month())), sep: dateSep},
-		{sec: dtSecDay, text: fmt.Sprintf("%02d", w.dt.Day()), sep: " "},
-		{sec: dtSecHour, text: fmt.Sprintf("%02d", w.dt.Hour()), sep: ":"},
-		{sec: dtSecMinute, text: fmt.Sprintf("%02d", w.dt.Minute()), sep: ""},
-	}
-	if w.DisplaySeconds {
-		parts[4].sep = ":"
-		parts = append(parts, dtSectionLayout{sec: dtSecSecond, text: fmt.Sprintf("%02d", w.dt.Second()), sep: ""})
-	}
-
-	const padX float32 = 6
-	curX := bounds.X + padX
-
-	for i := range parts {
-		pw := float32(len(parts[i].text)) * 8
-		if font != nil {
-			pw, _ = MeasureText(font, parts[i].text)
-		}
-		parts[i].x = curX
-		parts[i].w = pw
-		curX += pw
-
-		if parts[i].sep != "" {
-			sw := float32(len(parts[i].sep)) * 8
-			if font != nil {
-				sw, _ = MeasureText(font, parts[i].sep)
-			}
-			if parts[i].sep == " " {
-				curX += sw + 2
-			} else {
-				curX += sw
-			}
-		}
-	}
-	return parts
+	return 200, h
 }

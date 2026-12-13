@@ -1,6 +1,9 @@
 package qsdl
 
 import (
+	"math"
+	"time"
+
 	"github.com/Zyko0/go-sdl3/sdl"
 	"github.com/Zyko0/go-sdl3/ttf"
 )
@@ -33,6 +36,16 @@ type QBaseWidget struct {
 	textColor          sdl.Color
 	hasTextColor       bool
 	contextMenu        *QMenu
+	sizePolicy         QWidgetSizePolicy
+	hasSizePolicy      bool
+	objectName         string
+	visible            bool
+	hidden             bool
+	toolTip            string
+	minWidth           float32
+	minHeight          float32
+	maxWidth           float32
+	maxHeight          float32
 }
 
 func (b *QBaseWidget) GetBounds() QRect { return b.bounds }
@@ -54,6 +67,47 @@ func (b *QBaseWidget) SetFontSize(ptSize float32) {
 	b.fontSize = ptSize
 }
 
+func (b *QBaseWidget) ResolveFont() *ttf.Font {
+	size := b.fontSize
+	if size <= 0 {
+		if app := QApp(); app != nil {
+			size = app.FontSize()
+		}
+		if size <= 0 {
+			size = 16
+		}
+	}
+	if fm := defaultFontManager(); fm != nil {
+		return fm.fontForSize(size)
+	}
+	return nil
+}
+
+func (b *QBaseWidget) SetObjectName(name string) { b.objectName = name }
+func (b *QBaseWidget) ObjectName() string        { return b.objectName }
+
+func (b *QBaseWidget) SetVisible(visible bool) { b.hidden = !visible }
+func (b *QBaseWidget) IsVisible() bool         { return !b.hidden }
+
+func (b *QBaseWidget) SetToolTip(tip string) { b.toolTip = tip }
+func (b *QBaseWidget) ToolTip() string       { return b.toolTip }
+
+func (b *QBaseWidget) SetMinimumSize(w, h float32) {
+	b.minWidth = max(w, 0)
+	b.minHeight = max(h, 0)
+}
+
+func (b *QBaseWidget) SetMinimumWidth(w float32)  { b.minWidth = max(w, 0) }
+func (b *QBaseWidget) SetMinimumHeight(h float32) { b.minHeight = max(h, 0) }
+
+func (b *QBaseWidget) SetMaximumSize(w, h float32) {
+	b.maxWidth = max(w, 0)
+	b.maxHeight = max(h, 0)
+}
+
+func (b *QBaseWidget) SetMaximumWidth(w float32)  { b.maxWidth = max(w, 0) }
+func (b *QBaseWidget) SetMaximumHeight(h float32) { b.maxHeight = max(h, 0) }
+
 func (b *QBaseWidget) SetBackgroundColor(r, g, blue, a uint8) {
 	b.backgroundColor = sdl.Color{R: r, G: g, B: blue, A: a}
 	b.hasBackgroundColor = true
@@ -70,17 +124,6 @@ func (b *QBaseWidget) SetTextColor(r, g, blue, a uint8) {
 
 func (b *QBaseWidget) ClearTextColor() {
 	b.hasTextColor = false
-}
-
-func (b *QBaseWidget) ResolveFont() *ttf.Font {
-	app := QApp()
-	if app == nil {
-		return nil
-	}
-	if b.fontSize > 0 {
-		return app.FontWithSize(b.fontSize)
-	}
-	return app.Font()
 }
 
 func (b *QBaseWidget) Draw(renderer *sdl.Renderer) {
@@ -104,51 +147,6 @@ func (b *QBaseWidget) HandleEvent(event *sdl.Event) bool {
 		}
 	}
 	return false
-}
-
-func (b *QBaseWidget) SetContextMenu(menu *QMenu) {
-	b.contextMenu = menu
-}
-
-func (b *QBaseWidget) ContextMenu() *QMenu {
-	return b.contextMenu
-}
-
-func (b *QBaseWidget) handlePopupEvent(event *sdl.Event, windowBounds QRect) bool {
-	if b.contextMenu != nil && b.contextMenu.visible {
-		switch event.Type {
-		case sdl.EVENT_MOUSE_BUTTON_DOWN:
-			be := event.MouseButtonEvent()
-			if !b.contextMenu.containsRecursive(be.X, be.Y) {
-				b.contextMenu.closeAll()
-				return be.Button == uint8(sdl.BUTTON_LEFT)
-			}
-			return b.contextMenu.HandleEvent(event)
-		case sdl.EVENT_KEY_DOWN:
-			if event.KeyboardEvent().Key == sdl.K_ESCAPE {
-				b.contextMenu.closeAll()
-				return true
-			}
-			return b.contextMenu.HandleEvent(event)
-		default:
-			return b.contextMenu.HandleEvent(event)
-		}
-	}
-
-	if b.contextMenu != nil && event.Type == sdl.EVENT_MOUSE_BUTTON_DOWN {
-		be := event.MouseButtonEvent()
-		if be.Button == uint8(sdl.BUTTON_RIGHT) && b.GetBounds().Contains(be.X, be.Y) {
-			b.contextMenu.PopupAt(be.X, be.Y, windowBounds)
-			return true
-		}
-	}
-	return false
-}
-
-func (b *QBaseWidget) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
-	if b.contextMenu != nil && b.contextMenu.visible {
-		b.contextMenu.Draw(renderer)
-	}
 }
 
 func (b *QBaseWidget) SetFixedWidth(w float32) {
@@ -178,3 +176,49 @@ func (b *QBaseWidget) SetFixedSize(w, h float32) {
 
 func (b *QBaseWidget) FixedWidth() float32  { return b.fixedWidth }
 func (b *QBaseWidget) FixedHeight() float32 { return b.fixedHeight }
+
+func (b *QBaseWidget) SetGeometry(x, y, w, h float32) {
+	b.SetBounds(QRect{X: x, Y: y, W: w, H: h})
+}
+
+func (b *QBaseWidget) Geometry() QRect {
+	return b.GetBounds()
+}
+func restoreClip(renderer *sdl.Renderer, prev sdl.Rect) {
+	if prev.W > 0 && prev.H > 0 {
+		renderer.SetClipRect(&prev)
+	} else {
+		renderer.SetClipRect(nil)
+	}
+}
+
+func clampInt(v, minV, maxV int) int {
+	if v < minV {
+		return minV
+	}
+	if v > maxV {
+		return maxV
+	}
+	return v
+}
+
+func normalizeTimeOnly(t time.Time) time.Time {
+	if t.IsZero() {
+		now := time.Now()
+		return time.Date(2000, 1, 1, now.Hour(), now.Minute(), now.Second(), 0, time.Local)
+	}
+	return time.Date(2000, 1, 1, t.Hour(), t.Minute(), t.Second(), 0, time.Local)
+}
+
+func fillCircle(renderer *sdl.Renderer, cx, cy, radius float32, color sdl.Color) {
+	if radius <= 0 {
+		return
+	}
+	renderer.SetDrawColor(color.R, color.G, color.B, color.A)
+	for dy := -radius; dy <= radius; dy += 1.0 {
+		if dy*dy <= radius*radius {
+			halfW := float32(math.Sqrt(float64(radius*radius - dy*dy)))
+			renderer.RenderLine(cx-halfW, cy+dy, cx+halfW, cy+dy)
+		}
+	}
+}

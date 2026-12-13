@@ -140,6 +140,10 @@ type QTreeWidget struct {
 	lastClickTicks uint64
 	lastClickItem  *QTreeWidgetItem
 
+	HeaderHidden         bool
+	AlternatingRowColors bool
+	SortingEnabled       bool
+
 	CurrentItemChanged QSignal[*QTreeWidgetItem]
 	ItemClicked        QSignal[*QTreeWidgetItem]
 	ItemDoubleClicked  QSignal[*QTreeWidgetItem]
@@ -168,6 +172,10 @@ func NewQTreeWidget() *QTreeWidget {
 	tw.SetHeaderLabels([]string{"アイテム"})
 	return tw
 }
+
+func (tw *QTreeWidget) SetHeaderHidden(hide bool)           { tw.HeaderHidden = hide }
+func (tw *QTreeWidget) SetAlternatingRowColors(enable bool) { tw.AlternatingRowColors = enable }
+func (tw *QTreeWidget) SetSortingEnabled(enable bool)       { tw.SortingEnabled = enable }
 
 func (t *QTreeWidget) ColumnCount() int { return t.cols }
 
@@ -209,11 +217,9 @@ func (t *QTreeWidget) SetColumnWidth(col int, width float32) {
 	}
 }
 
-func (t *QTreeWidget) SetHeaderHidden(hidden bool)         { t.headerHidden = hidden }
-func (t *QTreeWidget) SetBranchLinesVisible(show bool)     { t.showBranchLines = show }
-func (t *QTreeWidget) SetAlternatingRowColors(enable bool) { t.alternatingRows = enable }
-func (t *QTreeWidget) CurrentItem() *QTreeWidgetItem       { return t.currentItem }
-func (t *QTreeWidget) TopLevelItemCount() int              { return len(t.topItems) }
+func (t *QTreeWidget) SetBranchLinesVisible(show bool) { t.showBranchLines = show }
+func (t *QTreeWidget) CurrentItem() *QTreeWidgetItem   { return t.currentItem }
+func (t *QTreeWidget) TopLevelItemCount() int          { return len(t.topItems) }
 
 func (t *QTreeWidget) SetIndentation(indent float32) {
 	if indent >= 10 {

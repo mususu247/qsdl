@@ -84,6 +84,10 @@ type QTableWidget struct {
 	editCompStart int32
 	editCompLen   int32
 
+	AlternatingRowColors bool
+	ShowGrid             bool
+	SortingEnabled       bool
+
 	scrollX           float32
 	scrollY           float32
 	draggingScroll    bool
@@ -149,6 +153,10 @@ func NewQTableWidget(rows, cols int) *QTableWidget {
 	tw.SetColumnCount(cols)
 	return tw
 }
+
+func (t *QTableWidget) SetAlternatingRowColors(enable bool) { t.AlternatingRowColors = enable }
+func (t *QTableWidget) SetShowGrid(show bool)               { t.ShowGrid = show }
+func (t *QTableWidget) SetSortingEnabled(enable bool)       { t.SortingEnabled = enable }
 
 func (t *QTableWidget) RowCount() int    { return t.rows }
 func (t *QTableWidget) ColumnCount() int { return t.cols }
@@ -235,7 +243,6 @@ func (t *QTableWidget) SetRowHeight(row int, height float32) {
 
 func (t *QTableWidget) SetVerticalHeaderVisible(visible bool)   { t.showVHeader = visible }
 func (t *QTableWidget) SetHorizontalHeaderVisible(visible bool) { t.showHHeader = visible }
-func (t *QTableWidget) SetAlternatingRowColors(enable bool)     { t.alternatingRows = enable }
 func (t *QTableWidget) SetEditable(editable bool)               { t.editable = editable }
 
 func (t *QTableWidget) SetItem(row, col int, item *QTableWidgetItem) {

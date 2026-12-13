@@ -12,6 +12,8 @@ type QGroupBox struct {
 	layout       QWidget
 	checkHovered bool
 	checkPressed bool
+	Flat         bool
+	Alignment    QAlignment
 
 	Toggled QSignal[bool]
 }
@@ -23,6 +25,10 @@ func NewQGroupBox(title string) *QGroupBox {
 		Enabled: true,
 	}
 }
+
+func (g *QGroupBox) SetFlat(flat bool)         { g.Flat = flat }
+func (g *QGroupBox) SetAlignment(a QAlignment) { g.Alignment = a }
+func (g *QGroupBox) IsChecked() bool           { return g.Checked }
 
 func (g *QGroupBox) SetTitle(title string) {
 	g.Title = title
@@ -66,6 +72,33 @@ func (g *QGroupBox) SetLayout(layout QWidget) {
 		g.AddChild(layout)
 	}
 	g.updateLayout()
+}
+
+func (g *QGroupBox) Layout() QWidget {
+	return g.layout
+}
+
+func (g *QGroupBox) contentPreferredSize() (float32, float32) {
+	if g.fixedWidth > 0 && g.fixedHeight > 0 {
+		return g.fixedWidth, g.fixedHeight
+	}
+	contentTop := float32(10)
+	if g.Title != "" || g.Checkable {
+		contentTop = g.titleHeight() + 6
+	}
+	var cw, ch float32
+	if cp, ok := g.layout.(contentSizeProvider); ok {
+		cw, ch = cp.contentPreferredSize()
+	}
+	w := cw + 20
+	h := ch + contentTop + 10
+	if g.fixedWidth > 0 {
+		w = g.fixedWidth
+	}
+	if g.fixedHeight > 0 {
+		h = g.fixedHeight
+	}
+	return w, h
 }
 
 func (g *QGroupBox) SetBounds(bounds QRect) {

@@ -78,6 +78,8 @@ func NewQTextEdit(placeholder string) *QTextEdit {
 	}
 }
 
+func (te *QTextEdit) SetPlaceholderText(text string) { te.PlaceholderText = text }
+
 // 81 Line.
 func (te *QTextEdit) SetLineWrapMode(mode QLineWrapMode) {
 	te.lineWrapMode = mode

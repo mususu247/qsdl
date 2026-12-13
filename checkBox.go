@@ -12,6 +12,9 @@ type QCheckBox struct {
 	pressed bool
 	focused bool
 
+	Tristate   bool
+	checkState int
+
 	Toggled QSignal[bool]
 	Clicked QSignal[bool]
 }
@@ -23,8 +26,14 @@ func NewQCheckBox(text string) *QCheckBox {
 	}
 }
 
-func (b *QCheckBox) SetText(text string) {
-	b.Text = text
+func (c *QCheckBox) SetText(text string)     { c.Text = text }
+func (c *QCheckBox) IsChecked() bool         { return c.Checked }
+func (c *QCheckBox) SetTristate(enable bool) { c.Tristate = enable }
+func (c *QCheckBox) CheckState() int         { return c.checkState }
+
+func (c *QCheckBox) SetCheckState(state int) {
+	c.checkState = clampInt(state, 0, 2)
+	c.Checked = c.checkState == 2
 }
 
 func (b *QCheckBox) SetEnabled(enabled bool) {
@@ -204,4 +213,15 @@ func (b *QCheckBox) Draw(renderer *sdl.Renderer) {
 	})
 	RenderText(renderer, font, displayText, textX, textY, textColor)
 	restoreClip(renderer, prevClip)
+}
+
+func (c *QCheckBox) SizeHint() (float32, float32) {
+	font := c.ResolveFont()
+	h := float32(28)
+	tw := float32(80)
+	if font != nil {
+		h = max(float32(font.Height())+10, 26)
+		tw, _ = MeasureText(font, c.Text)
+	}
+	return 18 + 8 + tw + 12, h
 }

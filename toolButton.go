@@ -26,12 +26,14 @@ type QToolButton struct {
 	menu          *QMenu
 	defaultAction *QAction
 
-	hovered        bool
-	arrowHovered   bool
-	pressed        bool
-	arrowPressed   bool
-	pressStartTick uint64
-	popupOpen      bool
+	hovered         bool
+	arrowHovered    bool
+	pressed         bool
+	arrowPressed    bool
+	pressStartTick  uint64
+	popupOpen       bool
+	ToolButtonStyle int
+	ArrowType       int
 
 	Clicked  QSignal[struct{}]
 	Pressed  QSignal[struct{}]
@@ -48,8 +50,32 @@ func NewQToolButton() *QToolButton {
 	}
 }
 
-func (b *QToolButton) SetText(text string)      { b.Text = text }
-func (b *QToolButton) SetAutoRaise(enable bool) { b.AutoRaise = enable }
+func (b *QToolButton) SetToolButtonStyle(style int) { b.ToolButtonStyle = style }
+func (b *QToolButton) SetArrowType(arrow int)       { b.ArrowType = arrow }
+func (b *QToolButton) IsChecked() bool              { return b.Checked }
+
+func (b *QToolButton) SizeHint() (float32, float32) {
+	if b.Text == "..." || b.Text == "" {
+		return 28, 28
+	}
+	font := b.ResolveFont()
+	h := float32(28)
+	tw := float32(48)
+	if font != nil {
+		h = max(float32(font.Height())+10, 26)
+		tw, _ = MeasureText(font, b.Text)
+	}
+	extra := float32(16)
+	if b.hasDropArrow() {
+		extra += 14
+	}
+	return max(tw+extra, 32), h
+}
+
+func (b *QToolButton) SetText(text string)                 { b.Text = text }
+func (b *QToolButton) SetAutoRaise(enable bool)            { b.AutoRaise = enable }
+func (b *QToolButton) Menu() *QMenu                        { return b.menu }
+func (b *QToolButton) SetPopupMode(m QToolButtonPopupMode) { b.PopupMode = m }
 
 func (b *QToolButton) SetMenu(menu *QMenu) {
 	b.menu = menu
@@ -57,9 +83,6 @@ func (b *QToolButton) SetMenu(menu *QMenu) {
 		b.PopupMode = QToolButtonInstantPopup
 	}
 }
-
-func (b *QToolButton) Menu() *QMenu                        { return b.menu }
-func (b *QToolButton) SetPopupMode(m QToolButtonPopupMode) { b.PopupMode = m }
 
 func (b *QToolButton) SetDefaultAction(act *QAction) {
 	b.defaultAction = act
@@ -79,7 +102,7 @@ func (b *QToolButton) SetEnabled(enabled bool) {
 		b.pressed = false
 		b.arrowPressed = false
 		if b.menu != nil && b.popupOpen {
-			b.menu.closeAll()
+			b.menu.Close()
 		}
 		b.popupOpen = false
 	}
@@ -113,9 +136,7 @@ func (b *QToolButton) syncFromAction() {
 	}
 }
 
-func (b *QToolButton) hasDropArrow() bool {
-	return b.menu != nil
-}
+func (b *QToolButton) hasDropArrow() bool { return b.menu != nil }
 
 func (b *QToolButton) splitRects(bounds QRect) (mainRect, arrowRect QRect) {
 	if !b.hasDropArrow() || b.PopupMode != QToolButtonMenuButtonPopup || bounds.W <= toolButtonArrowAreaW+12 {
@@ -126,13 +147,16 @@ func (b *QToolButton) splitRects(bounds QRect) (mainRect, arrowRect QRect) {
 	return mainRect, arrowRect
 }
 
-func (b *QToolButton) openMenu(windowBounds QRect) {
+func (b *QToolButton) openMenu() {
 	if b.menu == nil {
 		return
 	}
 	bounds := b.GetBounds()
-	b.menu.PopupAt(bounds.X, bounds.Y+bounds.H+1, windowBounds)
 	b.popupOpen = true
+	b.menu.onClosed = func() {
+		b.popupOpen = false
+	}
+	b.menu.PopupRelativeTo(nil, nil, int32(bounds.X), int32(bounds.Y+bounds.H+2))
 }
 
 func (b *QToolButton) triggerMain() {
@@ -150,7 +174,6 @@ func (b *QToolButton) HandleEvent(event *sdl.Event) bool {
 	if !b.Enabled {
 		return false
 	}
-
 	bounds := b.GetBounds()
 	_, arrowRect := b.splitRects(bounds)
 
@@ -166,19 +189,24 @@ func (b *QToolButton) HandleEvent(event *sdl.Event) bool {
 		if be.Button != uint8(sdl.BUTTON_LEFT) || !bounds.Contains(be.X, be.Y) {
 			return false
 		}
-
 		if b.menu != nil && b.PopupMode == QToolButtonInstantPopup {
 			b.pressed = true
-			b.openMenu(QRect{})
+			if b.popupOpen {
+				b.menu.Close()
+			} else {
+				b.openMenu()
+			}
 			return true
 		}
-
 		if arrowRect.W > 0 && arrowRect.Contains(be.X, be.Y) {
 			b.arrowPressed = true
-			b.openMenu(QRect{})
+			if b.popupOpen {
+				b.menu.Close()
+			} else {
+				b.openMenu()
+			}
 			return true
 		}
-
 		b.pressed = true
 		b.pressStartTick = sdl.Ticks()
 		b.Pressed.Emit(struct{}{})
@@ -214,7 +242,7 @@ func (b *QToolButton) Draw(renderer *sdl.Renderer) {
 
 	if b.Enabled && b.pressed && !b.popupOpen && b.menu != nil && b.PopupMode == QToolButtonDelayedPopup {
 		if sdl.Ticks()-b.pressStartTick >= 400 {
-			b.openMenu(QRect{})
+			b.openMenu()
 		}
 	}
 
@@ -272,20 +300,13 @@ func (b *QToolButton) Draw(renderer *sdl.Renderer) {
 			renderer.RenderLine(arrowRect.X, bounds.Y+4, arrowRect.X, bounds.Y+bounds.H-4)
 			renderer.SetDrawBlendMode(prevMode)
 		}
-
 		if b.Enabled && (b.arrowHovered || b.arrowPressed || b.popupOpen) {
 			arFill := palette.buttonHover
 			if b.arrowPressed || b.popupOpen {
 				arFill = palette.buttonPressed
 			}
-			drawSoftRoundedRect(
-				renderer,
-				sdl.FRect{X: arrowRect.X + 1, Y: arrowRect.Y + 1, W: arrowRect.W - 2, H: arrowRect.H - 2},
-				arFill,
-				palette.accent,
-			)
+			drawSoftRoundedRect(renderer, sdl.FRect{X: arrowRect.X + 1, Y: arrowRect.Y + 1, W: arrowRect.W - 2, H: arrowRect.H - 2}, arFill, palette.accent)
 		}
-
 		cx := arrowRect.X + arrowRect.W/2
 		cy := arrowRect.Y + arrowRect.H/2
 		renderer.SetDrawColor(textCol.R, textCol.G, textCol.B, textCol.A)
@@ -327,7 +348,6 @@ func (b *QToolButton) Draw(renderer *sdl.Renderer) {
 				W: int32(availW + 2),
 				H: int32(mainRect.H),
 			})
-
 			disp := ElideTextTTF(font, b.Text, availW)
 			tw, th := MeasureText(font, disp)
 			tx := mainRect.X + padX + (availW-tw)/2
@@ -347,63 +367,5 @@ func (b *QToolButton) Draw(renderer *sdl.Renderer) {
 		renderer.SetDrawColor(textCol.R, textCol.G, textCol.B, textCol.A)
 		renderer.RenderLine(cx-2.5, cy-1.5, cx, cy+1.5)
 		renderer.RenderLine(cx, cy+1.5, cx+2.5, cy-1.5)
-	}
-}
-
-func (b *QToolButton) handlePopupEvent(event *sdl.Event, windowBounds QRect) bool {
-	if b.menu == nil || !b.popupOpen {
-		return false
-	}
-
-	if b.menu.windowBounds != windowBounds {
-		bounds := b.GetBounds()
-		b.menu.PopupAt(bounds.X, bounds.Y+bounds.H+1, windowBounds)
-	}
-
-	switch event.Type {
-	case sdl.EVENT_MOUSE_BUTTON_DOWN:
-		be := event.MouseButtonEvent()
-		if !b.menu.containsRecursive(be.X, be.Y) {
-			b.menu.closeAll()
-			b.popupOpen = false
-			return !b.GetBounds().Contains(be.X, be.Y)
-		}
-		handled := b.menu.HandleEvent(event)
-		if !b.menu.visible {
-			b.popupOpen = false
-		}
-		return handled
-
-	case sdl.EVENT_MOUSE_BUTTON_UP:
-		handled := b.menu.HandleEvent(event)
-		if !b.menu.visible {
-			b.popupOpen = false
-		}
-		return handled
-
-	case sdl.EVENT_KEY_DOWN:
-		if event.KeyboardEvent().Key == sdl.K_ESCAPE {
-			b.menu.closeAll()
-			b.popupOpen = false
-			return true
-		}
-		handled := b.menu.HandleEvent(event)
-		if !b.menu.visible {
-			b.popupOpen = false
-		}
-		return handled
-
-	default:
-		return b.menu.HandleEvent(event)
-	}
-}
-
-func (b *QToolButton) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
-	if b.menu != nil && b.popupOpen && b.menu.visible {
-		if b.menu.windowBounds != windowBounds {
-			bounds := b.GetBounds()
-			b.menu.PopupAt(bounds.X, bounds.Y+bounds.H+1, windowBounds)
-		}
-		b.menu.Draw(renderer)
 	}
 }

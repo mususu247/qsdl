@@ -10,10 +10,11 @@ type QRadioButton struct {
 	Checked bool
 	Enabled bool
 
-	hovered bool
-	pressed bool
-	focused bool
-	group   *QButtonGroup
+	hovered       bool
+	pressed       bool
+	focused       bool
+	group         *QButtonGroup
+	AutoExclusive bool
 
 	Toggled QSignal[bool]
 	Clicked QSignal[bool]
@@ -26,8 +27,19 @@ func NewQRadioButton(text string) *QRadioButton {
 	}
 }
 
-func (b *QRadioButton) SetText(text string) {
-	b.Text = text
+func (r *QRadioButton) SetText(text string)          { r.Text = text }
+func (r *QRadioButton) IsChecked() bool              { return r.Checked }
+func (r *QRadioButton) SetAutoExclusive(enable bool) { r.AutoExclusive = enable }
+
+func (r *QRadioButton) SizeHint() (float32, float32) {
+	font := r.ResolveFont()
+	h := float32(28)
+	tw := float32(80)
+	if font != nil {
+		h = max(float32(font.Height())+10, 26)
+		tw, _ = MeasureText(font, r.Text)
+	}
+	return 18 + 8 + tw + 12, h
 }
 
 func (b *QRadioButton) SetEnabled(enabled bool) {

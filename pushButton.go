@@ -1,8 +1,6 @@
 package qsdl
 
 import (
-	"math"
-
 	"github.com/Zyko0/go-sdl3/sdl"
 )
 
@@ -20,8 +18,11 @@ type QPushButton struct {
 	checkedTextColor   sdl.Color
 	hasCheckedTxtColor bool
 
-	hovered bool
-	pressed bool
+	hovered     bool
+	pressed     bool
+	Flat        bool
+	Default     bool
+	AutoDefault bool
 
 	Clicked  QSignal[struct{}]
 	Pressed  QSignal[struct{}]
@@ -36,9 +37,11 @@ func NewQPushButton(text string) *QPushButton {
 	}
 }
 
-func (b *QPushButton) SetText(text string) {
-	b.Text = text
-}
+func (b *QPushButton) SetText(text string)         { b.Text = text }
+func (b *QPushButton) SetFlat(flat bool)           { b.Flat = flat }
+func (b *QPushButton) SetDefault(def bool)         { b.Default = def }
+func (b *QPushButton) SetAutoDefault(autoDef bool) { b.AutoDefault = autoDef }
+func (b *QPushButton) IsChecked() bool             { return b.Checked }
 
 func (b *QPushButton) SetCheckedText(text string) {
 	b.checkedText = text
@@ -308,18 +311,19 @@ func fillPill(renderer *sdl.Renderer, x, y, w, h float32, color sdl.Color) {
 	fillCircle(renderer, x+w-r, y+r, r, color)
 }
 
-func fillCircle(renderer *sdl.Renderer, cx, cy, r float32, color sdl.Color) {
-	if r <= 0 {
-		return
-	}
-	renderer.SetDrawColor(color.R, color.G, color.B, color.A)
-	ir := int(math.Ceil(float64(r)))
-	for dy := -ir; dy <= ir; dy++ {
-		fdy := float32(dy)
-		if fdy*fdy > r*r {
-			continue
+func (b *QPushButton) SizeHint() (float32, float32) {
+	font := b.ResolveFont()
+	h := float32(34)
+	w := float32(96)
+	if font != nil {
+		h = max(float32(font.Height())+14, 30)
+		tw, _ := MeasureText(font, b.Text)
+		if b.Checkable && b.checkedText != "" {
+			if ctw, _ := MeasureText(font, b.checkedText); ctw > tw {
+				tw = ctw
+			}
 		}
-		dx := float32(math.Sqrt(float64(r*r - fdy*fdy)))
-		renderer.RenderLine(cx-dx, cy+fdy, cx+dx, cy+fdy)
+		w = max(tw+32, 80)
 	}
+	return w, h
 }

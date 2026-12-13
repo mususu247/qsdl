@@ -32,6 +32,25 @@ func NewQWindow(title string, width, height int32) *QWindow {
 	}
 }
 
+func (w *QWindow) sdlWindowID() sdl.WindowID {
+	if w.sdlWindow == nil {
+		return 0
+	}
+	id, _ := w.sdlWindow.ID()
+	return id
+}
+
+func (w *QWindow) SetWindowTitle(title string) {
+	w.title = title
+	if w.sdlWindow != nil {
+		w.sdlWindow.SetTitle(title)
+	}
+}
+
+func (w *QWindow) WindowTitle() string {
+	return w.title
+}
+
 func (w *QWindow) SetGeometry(x, y, width, height int32) error {
 	if width <= 0 || height <= 0 {
 		return fmt.Errorf("window width and height must be positive")
@@ -60,6 +79,9 @@ func (w *QWindow) SetCentralWidget(widget QWidget) {
 
 func (w *QWindow) SetMenuBar(menuBar *QMenuBar) {
 	w.menuBar = menuBar
+	if w.menuBar != nil {
+		w.menuBar.ownerWindow = w
+	}
 	w.updateLayout()
 }
 
@@ -96,8 +118,11 @@ func (w *QWindow) Show() error {
 
 func (w *QWindow) Close() {
 	w.visible = false
+	if app := QApp(); app != nil {
+		app.CloseAllPopups()
+	}
 	if w.sdlWindow != nil {
-		id, _ := w.sdlWindow.ID()
+		id := w.sdlWindowID()
 		w.destroy()
 		if app := QApp(); app != nil {
 			app.unregisterWindow(id)
@@ -155,19 +180,15 @@ func (w *QWindow) updateLayout() {
 	}
 }
 
-func (w *QWindow) HandleEvent(event *sdl.Event) bool {
-	windowBounds := QRect{W: float32(w.width), H: float32(w.height)}
+func (w *QWindow) handleWindowEvent(event *sdl.Event) bool {
 	if w.menuBar != nil {
-		w.menuBar.windowBounds = windowBounds
+		w.menuBar.ownerWindow = w
 		if w.menuBar.HandleEvent(event) {
 			return true
 		}
 		if event.Type == sdl.EVENT_KEY_DOWN && w.menuBar.HandleShortcut(event.KeyboardEvent()) {
 			return true
 		}
-	}
-	if handlePopupEvents(w.centralWidget, event, windowBounds) {
-		return true
 	}
 	if w.centralWidget != nil && w.centralWidget.HandleEvent(event) {
 		return true
@@ -196,45 +217,8 @@ func (w *QWindow) renderFrame() {
 	if w.statusBar != nil {
 		w.statusBar.Draw(w.sdlRenderer)
 	}
-	drawWidgetPopups(w.centralWidget, w.sdlRenderer, QRect{W: float32(w.width), H: float32(w.height)})
-	if w.menuBar != nil {
-		w.menuBar.DrawPopup(w.sdlRenderer)
-	}
 
 	w.sdlRenderer.Present()
-}
-
-type popupWidget interface {
-	handlePopupEvent(event *sdl.Event, windowBounds QRect) bool
-	drawPopup(renderer *sdl.Renderer, windowBounds QRect)
-}
-
-func handlePopupEvents(widget QWidget, event *sdl.Event, windowBounds QRect) bool {
-	if widget == nil {
-		return false
-	}
-	children := widget.Children()
-	for i := len(children) - 1; i >= 0; i-- {
-		if handlePopupEvents(children[i], event, windowBounds) {
-			return true
-		}
-	}
-	if popup, ok := widget.(popupWidget); ok {
-		return popup.handlePopupEvent(event, windowBounds)
-	}
-	return false
-}
-
-func drawWidgetPopups(widget QWidget, renderer *sdl.Renderer, windowBounds QRect) {
-	if widget == nil {
-		return
-	}
-	for _, child := range widget.Children() {
-		drawWidgetPopups(child, renderer, windowBounds)
-	}
-	if popup, ok := widget.(popupWidget); ok {
-		popup.drawPopup(renderer, windowBounds)
-	}
 }
 
 func (w *QWindow) StartTextInput(area *sdl.Rect) {

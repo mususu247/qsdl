@@ -4,7 +4,6 @@ import (
 	"github.com/Zyko0/go-sdl3/sdl"
 )
 
-// QStackedWidget は複数のウィジェットを1つずつ切り替えて表示するコンテナです（タブバーなし）。
 type QStackedWidget struct {
 	QBaseWidget
 	pages        []QWidget
@@ -20,12 +19,10 @@ func NewQStackedWidget() *QStackedWidget {
 	}
 }
 
-// AddWidget は末尾にページを追加し、そのインデックスを返します。
 func (s *QStackedWidget) AddWidget(w QWidget) int {
 	return s.InsertWidget(len(s.pages), w)
 }
 
-// InsertWidget は指定した位置にページを挿入し、そのインデックスを返します。
 func (s *QStackedWidget) InsertWidget(index int, w QWidget) int {
 	if w == nil {
 		return -1
@@ -55,7 +52,6 @@ func (s *QStackedWidget) InsertWidget(index int, w QWidget) int {
 	return index
 }
 
-// RemoveWidget は指定したウィジェットをスタックから削除します。
 func (s *QStackedWidget) RemoveWidget(w QWidget) {
 	idx := s.IndexOf(w)
 	if idx < 0 {

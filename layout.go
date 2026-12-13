@@ -18,6 +18,14 @@ type layoutItem struct {
 	isFixed   bool
 }
 
+type sizePolicyProvider interface {
+	SizePolicy() (QWidgetSizePolicy, bool)
+}
+
+type sizeHintProvider interface {
+	SizeHint() (float32, float32)
+}
+
 type QBoxLayout struct {
 	QBaseWidget
 	direction QLayoutDirection
@@ -166,6 +174,20 @@ func (l *QBoxLayout) updateGeometry() {
 			}
 			if l.direction == QDirectionHorizontal && fp.FixedWidth() > 0 {
 				return true, fp.FixedWidth()
+			}
+		}
+		if sp, ok := item.widget.(sizePolicyProvider); ok {
+			if pol, has := sp.SizePolicy(); has {
+				hintW, hintH := float32(120), float32(32)
+				if hp, ok := item.widget.(sizeHintProvider); ok {
+					hintW, hintH = hp.SizeHint()
+				}
+				if l.direction == QDirectionVertical && (pol.Vertical == QSizePolicyFixed || pol.Vertical == QSizePolicyMaximum) {
+					return true, hintH
+				}
+				if l.direction == QDirectionHorizontal && (pol.Horizontal == QSizePolicyFixed || pol.Horizontal == QSizePolicyMaximum) {
+					return true, hintW
+				}
 			}
 		}
 		return false, 0

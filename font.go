@@ -3,119 +3,115 @@ package qsdl
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/Zyko0/go-sdl3/sdl"
 	"github.com/Zyko0/go-sdl3/ttf"
 )
 
 type fontManager struct {
-	fontPath    string
-	defaultSize float32
-	cache       map[float32]*ttf.Font
+	fontPath string
+	baseSize float32
+	cache    map[int]*ttf.Font
 }
 
-func newFontManager(defaultSize float32) (*fontManager, error) {
-	path, err := findSystemFontPath()
-	if err != nil {
-		return nil, err
-	}
-
-	fm := &fontManager{
-		fontPath:    path,
-		defaultSize: defaultSize,
-		cache:       make(map[float32]*ttf.Font),
-	}
-
-	if _, err := fm.get(defaultSize); err != nil {
-		return nil, err
-	}
-
-	return fm, nil
+var globalFontManager = &fontManager{
+	baseSize: 16,
+	cache:    make(map[int]*ttf.Font),
 }
 
-func (fm *fontManager) setFontPath(path string) error {
-	if _, err := os.Stat(path); err != nil {
-		return fmt.Errorf("font file not found (%s): %w", path, err)
-	}
-	testFont, err := ttf.OpenFont(path, fm.defaultSize)
-	if err != nil {
-		return fmt.Errorf("failed to open font (%s): %w", path, err)
+func (fm *fontManager) ensureFontPath() string {
+	if fm.fontPath != "" {
+		return fm.fontPath
 	}
 
-	fm.closeAll()
-	fm.fontPath = path
-	fm.cache[fm.defaultSize] = testFont
-	return nil
-}
-
-func (fm *fontManager) get(ptSize float32) (*ttf.Font, error) {
-	if ptSize <= 0 {
-		ptSize = fm.defaultSize
-	}
-	if f, ok := fm.cache[ptSize]; ok {
-		return f, nil
-	}
-
-	font, err := ttf.OpenFont(fm.fontPath, ptSize)
-	if err != nil {
-		return nil, fmt.Errorf("failed to open font (%s, %.1fpt): %w", fm.fontPath, ptSize, err)
-	}
-	fm.cache[ptSize] = font
-	return font, nil
-}
-
-func (fm *fontManager) closeAll() {
-	for size, f := range fm.cache {
-		if f != nil {
-			f.Close()
-		}
-		delete(fm.cache, size)
-	}
-}
-
-func findSystemFontPath() (string, error) {
-	for _, p := range systemFontCandidates() {
-		if _, err := os.Stat(p); err == nil {
-			return p, nil
-		}
-	}
-	return "", fmt.Errorf("no standard system font found on %s", runtime.GOOS)
-}
-
-func systemFontCandidates() []string {
+	var candidates []string
 	switch runtime.GOOS {
 	case "windows":
 		winDir := os.Getenv("WINDIR")
 		if winDir == "" {
 			winDir = `C:\Windows`
 		}
-		fontsDir := filepath.Join(winDir, "Fonts")
-		return []string{
-			filepath.Join(fontsDir, "YuGothM.ttc"),
-			filepath.Join(fontsDir, "YuGothR.ttc"),
-			filepath.Join(fontsDir, "meiryo.ttc"),
-			filepath.Join(fontsDir, "msgothic.ttc"),
-			filepath.Join(fontsDir, "segoeui.ttf"),
+		candidates = []string{
+			winDir + `\Fonts\YuGothM.ttc`,
+			winDir + `\Fonts\YuGothR.ttc`,
+			winDir + `\Fonts\meiryo.ttc`,
+			winDir + `\Fonts\msgothic.ttc`,
+			winDir + `\Fonts\segoeui.ttf`,
 		}
 	case "darwin":
-		return []string{
+		candidates = []string{
 			"/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
 			"/System/Library/Fonts/Hiragino Sans GB.ttc",
-			"/System/Library/Fonts/AppleSDGothicNeo.ttc",
-			"/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+			"/Library/Fonts/Arial Unicode.ttf",
 			"/System/Library/Fonts/Helvetica.ttc",
 		}
 	default:
-		return []string{
+		candidates = []string{
 			"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
 			"/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
 			"/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-			"/usr/share/fonts/truetype/noto/NotoSansJP-Regular.ttf",
-			"/usr/share/fonts/truetype/fonts-japanese-gothic.ttf",
+			"/usr/share/fonts/truetype/takao-gothic/TakaoPGothic.ttf",
 			"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
 		}
+	}
+
+	for _, path := range candidates {
+		if _, err := os.Stat(path); err == nil {
+			fm.fontPath = path
+			return path
+		}
+	}
+	return ""
+}
+
+func (fm *fontManager) setFontPath(path string) error {
+	if _, err := os.Stat(path); err != nil {
+		return fmt.Errorf("font file not found: %w", err)
+	}
+	fm.closeAll()
+	fm.fontPath = path
+	return nil
+}
+
+func (fm *fontManager) setBaseSize(pt float32) {
+	if pt > 0 {
+		fm.baseSize = pt
+	}
+}
+
+func (fm *fontManager) fontForSize(pt float32) *ttf.Font {
+	if pt <= 0 {
+		pt = fm.baseSize
+	}
+	if pt <= 0 {
+		pt = 16
+	}
+	key := int(pt*10 + 0.5)
+	if f, ok := fm.cache[key]; ok && f != nil {
+		return f
+	}
+
+	path := fm.ensureFontPath()
+	if path == "" {
+		return nil
+	}
+
+	f, err := ttf.OpenFont(path, pt)
+	if err != nil || f == nil {
+		return nil
+	}
+	fm.cache[key] = f
+	return f
+}
+
+func (fm *fontManager) closeAll() {
+	for k, f := range fm.cache {
+		if f != nil {
+			f.Close()
+		}
+		delete(fm.cache, k)
 	}
 }
 
@@ -124,11 +120,11 @@ func MeasureText(font *ttf.Font, text string) (float32, float32) {
 		if font != nil {
 			return 0, float32(font.Height())
 		}
-		return 0, 0
+		return 0, 16
 	}
 	w, h, err := font.StringSize(text)
 	if err != nil {
-		return float32(len([]rune(text))) * 8.0, float32(font.Height())
+		return float32(len([]rune(text))) * 8, float32(font.Height())
 	}
 	return float32(w), float32(h)
 }
@@ -142,44 +138,56 @@ func ElideTextTTF(font *ttf.Font, text string, maxWidth float32) string {
 		return text
 	}
 
-	ellipsis := "..."
-	ellipsisW, _ := MeasureText(font, ellipsis)
-	if ellipsisW > maxWidth {
+	const ellipsis = "..."
+	ellW, _ := MeasureText(font, ellipsis)
+	if ellW >= maxWidth {
 		return ""
 	}
 
 	runes := []rune(text)
-	for i := len(runes) - 1; i >= 0; i-- {
-		sub := string(runes[:i]) + ellipsis
-		w, _ := MeasureText(font, sub)
+	lo, hi := 0, len(runes)
+	best := 0
+	for lo <= hi {
+		mid := (lo + hi) / 2
+		cand := string(runes[:mid]) + ellipsis
+		w, _ := MeasureText(font, cand)
 		if w <= maxWidth {
-			return sub
+			best = mid
+			lo = mid + 1
+		} else {
+			hi = mid - 1
 		}
 	}
-	return ellipsis
+	return string(runes[:best]) + ellipsis
 }
 
-func RenderText(renderer *sdl.Renderer, font *ttf.Font, text string, x, y float32, color sdl.Color) (float32, float32) {
-	if font == nil || text == "" {
-		return 0, 0
+func RenderText(renderer *sdl.Renderer, font *ttf.Font, text string, x, y float32, color sdl.Color) {
+	if renderer == nil || font == nil || text == "" {
+		return
 	}
 
-	surface, err := font.RenderTextBlended(text, color)
-	if err != nil || surface == nil {
-		return 0, 0
+	clean := strings.ReplaceAll(text, "\r", "")
+	if clean == "" {
+		return
 	}
-	defer surface.Destroy()
 
-	texture, err := renderer.CreateTextureFromSurface(surface)
-	if err != nil || texture == nil {
-		return 0, 0
+	surf, err := font.RenderTextBlended(clean, color)
+	if err != nil || surf == nil {
+		return
 	}
-	defer texture.Destroy()
+	defer surf.Destroy()
 
-	w := float32(surface.W)
-	h := float32(surface.H)
-	dst := &sdl.FRect{X: x, Y: y, W: w, H: h}
-	renderer.RenderTexture(texture, nil, dst)
+	tex, err := renderer.CreateTextureFromSurface(surf)
+	if err != nil || tex == nil {
+		return
+	}
+	defer tex.Destroy()
 
-	return w, h
+	dst := sdl.FRect{
+		X: x,
+		Y: y,
+		W: float32(surf.W),
+		H: float32(surf.H),
+	}
+	renderer.RenderTexture(tex, nil, &dst)
 }

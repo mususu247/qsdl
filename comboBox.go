@@ -1,127 +1,191 @@
 package qsdl
 
 import (
-	"fmt"
-
 	"github.com/Zyko0/go-sdl3/sdl"
 )
 
 const (
-	comboBoxItemHeight   float32 = 28
-	comboBoxMaxItemCount         = 6
-	comboBoxArrowWidth   float32 = 28
-	comboBoxPopupPadY    float32 = 4
+	comboItemHeight      float32 = 28
+	comboMaxVisibleItems int     = 8
 )
 
 type QComboBox struct {
 	QBaseWidget
-	Enabled bool
+	Enabled         bool
+	placeholderText string
 
-	items        []string
-	currentIndex int
-	popupOpen    bool
-	hovered      bool
-	pressed      bool
-	focused      bool
-	hoveredIndex int
-	pressedIndex int
-	firstVisible int
+	items             []string
+	currentIndex      int
+	hovered           bool
+	focused           bool
+	popupWin          *QPopupWindow
+	popupHoverIndex   int
+	Frame             bool
+	MaxVisibleItems   int
+	Editable          bool
+	DuplicatesEnabled bool
+	MaxCount          int
+
+	scrollY          float32
+	draggingScroll   bool
+	scrollDragStartY float32
+	scrollStartVal   float32
+	scrollHovered    bool
 
 	CurrentIndexChanged QSignal[int]
 	CurrentTextChanged  QSignal[string]
-	Activated           QSignal[int]
 }
 
 func NewQComboBox() *QComboBox {
 	return &QComboBox{
-		Enabled:      true,
-		currentIndex: -1,
-		hoveredIndex: -1,
-		pressedIndex: -1,
+		Enabled:         true,
+		currentIndex:    -1,
+		popupHoverIndex: -1,
 	}
 }
 
-func (b *QComboBox) AddItem(text string) {
-	b.items = append(b.items, text)
-	if b.currentIndex < 0 {
-		b.setCurrentIndex(0)
+func (c *QComboBox) SetEditable(editable bool)     { c.Editable = editable }
+func (c *QComboBox) SetDuplicatesEnabled(dup bool) { c.DuplicatesEnabled = dup }
+func (c *QComboBox) SetFrame(frame bool)           { c.Frame = frame }
+
+func (c *QComboBox) SetMaxVisibleItems(maxItems int) {
+	if maxItems > 0 {
+		c.MaxVisibleItems = maxItems
 	}
 }
 
-func (b *QComboBox) Items() []string {
-	return append([]string(nil), b.items...)
+func (c *QComboBox) SetMaxCount(maxCount int) {
+	if maxCount >= 0 {
+		c.MaxCount = maxCount
+	}
 }
 
-func (b *QComboBox) CurrentIndex() int {
-	return b.currentIndex
+func (c *QComboBox) SetPlaceholderText(text string) { c.placeholderText = text }
+func (c *QComboBox) PlaceholderText() string        { return c.placeholderText }
+func (c *QComboBox) Count() int                     { return len(c.items) }
+func (c *QComboBox) CurrentIndex() int              { return c.currentIndex }
+
+func (c *QComboBox) CurrentText() string {
+	if c.currentIndex >= 0 && c.currentIndex < len(c.items) {
+		return c.items[c.currentIndex]
+	}
+	return ""
 }
 
-func (b *QComboBox) CurrentText() string {
-	if b.currentIndex < 0 || b.currentIndex >= len(b.items) {
+func (c *QComboBox) ItemText(index int) string {
+	if index < 0 || index >= len(c.items) {
 		return ""
 	}
-	return b.items[b.currentIndex]
+	return c.items[index]
 }
 
-func (b *QComboBox) SetCurrentIndex(index int) error {
-	if index < -1 || index >= len(b.items) {
-		return fmt.Errorf("combo box index %d is out of range", index)
+func (c *QComboBox) AddItem(text string) {
+	c.items = append(c.items, text)
+	if c.currentIndex < 0 && c.placeholderText == "" {
+		c.SetCurrentIndex(0)
 	}
-	b.setCurrentIndex(index)
-	return nil
 }
 
-func (b *QComboBox) Clear() {
-	if len(b.items) == 0 {
+func (c *QComboBox) AddItems(texts []string) {
+	for _, t := range texts {
+		c.AddItem(t)
+	}
+}
+
+func (c *QComboBox) Clear() {
+	c.closePopup()
+	prevIdx := c.currentIndex
+	c.items = nil
+	c.currentIndex = -1
+	c.scrollY = 0
+	if prevIdx != -1 {
+		c.CurrentIndexChanged.Emit(-1)
+		c.CurrentTextChanged.Emit("")
+	}
+}
+
+func (c *QComboBox) SetCurrentIndex(index int) {
+	if index < -1 || index >= len(c.items) || c.currentIndex == index {
 		return
 	}
-	oldIndex := b.currentIndex
-	oldText := b.CurrentText()
-	b.items = nil
-	b.popupOpen = false
-	b.firstVisible = 0
-	b.currentIndex = -1
-	if oldIndex != -1 {
-		b.CurrentIndexChanged.Emit(-1)
-		if oldText != "" {
-			b.CurrentTextChanged.Emit("")
-		}
-	}
+	c.currentIndex = index
+	c.CurrentIndexChanged.Emit(index)
+	c.CurrentTextChanged.Emit(c.CurrentText())
 }
 
-func (b *QComboBox) SetEnabled(enabled bool) {
-	b.Enabled = enabled
+func (c *QComboBox) SetEnabled(enabled bool) {
+	c.Enabled = enabled
 	if !enabled {
-		b.popupOpen = false
-		b.pressed = false
-		b.focused = false
+		c.hovered = false
+		c.focused = false
+		c.closePopup()
 	}
 }
 
-func (b *QComboBox) setCurrentIndex(index int) {
-	oldIndex := b.currentIndex
-	oldText := b.CurrentText()
-	if oldIndex == index {
+func (c *QComboBox) openPopup() {
+	if !c.Enabled || len(c.items) == 0 {
 		return
 	}
-	b.currentIndex = index
-	newText := b.CurrentText()
-	b.CurrentIndexChanged.Emit(index)
-	if oldText != newText {
-		b.CurrentTextChanged.Emit(newText)
+	var owner *QWindow
+	if app := QApp(); app != nil {
+		owner = app.ActiveWindow()
+	}
+	if owner == nil {
+		return
+	}
+
+	c.closePopup()
+	bounds := c.GetBounds()
+	maxVis := min(len(c.items), comboMaxVisibleItems)
+	popW := max(bounds.W, 120)
+	popH := float32(maxVis)*comboItemHeight + 8
+
+	c.popupHoverIndex = c.currentIndex
+	c.scrollY = 0
+	if c.currentIndex >= comboMaxVisibleItems {
+		c.scrollY = float32(c.currentIndex-comboMaxVisibleItems+1) * comboItemHeight
+	}
+
+	pw, err := NewQPopupWindow(owner, nil, int32(bounds.X), int32(bounds.Y+bounds.H+2), int32(popW), int32(popH), c)
+	if err == nil {
+		c.popupWin = pw
 	}
 }
 
-func (b *QComboBox) HandleEvent(event *sdl.Event) bool {
-	if !b.Enabled {
+func (c *QComboBox) closePopup() {
+	if c.popupWin != nil {
+		pw := c.popupWin
+		c.popupWin = nil
+		pw.Close()
+	}
+}
+
+func (c *QComboBox) popupScrollMetrics(localW, localH float32) (vVis bool, track, thumb QRect, maxY float32) {
+	const padY float32 = 4
+	const sbW float32 = 10
+	viewH := max(localH-padY*2, 0)
+	totalH := float32(len(c.items)) * comboItemHeight
+	if totalH <= viewH || viewH <= 0 {
+		return false, QRect{}, QRect{}, 0
+	}
+	maxY = totalH - viewH
+	track = QRect{X: localW - sbW - 2, Y: padY, W: sbW, H: viewH}
+	thumbH := clampFloat32(track.H*(viewH/totalH), 20, track.H)
+	ratio := clampFloat32(c.scrollY/maxY, 0, 1)
+	thumb = QRect{X: track.X, Y: track.Y + (track.H-thumbH)*ratio, W: track.W, H: thumbH}
+	return true, track, thumb, maxY
+}
+
+func (c *QComboBox) HandleEvent(event *sdl.Event) bool {
+	if !c.Enabled {
 		return false
 	}
+	bounds := c.GetBounds()
 
-	bounds := b.GetBounds()
 	switch event.Type {
 	case sdl.EVENT_MOUSE_MOTION:
 		me := event.MouseMotionEvent()
-		b.hovered = bounds.Contains(me.X, me.Y)
+		c.hovered = bounds.Contains(me.X, me.Y)
 		return false
 
 	case sdl.EVENT_MOUSE_BUTTON_DOWN:
@@ -130,441 +194,311 @@ func (b *QComboBox) HandleEvent(event *sdl.Event) bool {
 			return false
 		}
 		if bounds.Contains(be.X, be.Y) {
-			b.pressed = true
-			b.focused = true
+			c.focused = true
+			if c.popupWin != nil {
+				c.closePopup()
+			} else {
+				c.openPopup()
+			}
 			return true
 		}
-		b.focused = false
+		c.focused = false
 
-	case sdl.EVENT_MOUSE_BUTTON_UP:
-		be := event.MouseButtonEvent()
-		if be.Button == uint8(sdl.BUTTON_LEFT) && b.pressed {
-			b.pressed = false
-			if bounds.Contains(be.X, be.Y) && len(b.items) > 0 {
-				if b.popupOpen {
-					b.closePopup()
-				} else {
-					b.openPopup()
-				}
+	case sdl.EVENT_MOUSE_WHEEL:
+		we := event.MouseWheelEvent()
+		if (c.hovered || c.focused) && c.popupWin == nil && len(c.items) > 0 {
+			if we.Y > 0 && c.currentIndex > 0 {
+				c.SetCurrentIndex(c.currentIndex - 1)
+			} else if we.Y < 0 && c.currentIndex < len(c.items)-1 {
+				c.SetCurrentIndex(c.currentIndex + 1)
 			}
 			return true
 		}
 
 	case sdl.EVENT_KEY_DOWN:
-		if !b.focused {
+		if !c.focused || len(c.items) == 0 {
 			return false
 		}
 		ke := event.KeyboardEvent()
 		switch ke.Key {
-		case sdl.K_UP:
-			b.moveCurrentIndex(-1)
-			return true
 		case sdl.K_DOWN:
-			b.moveCurrentIndex(1)
+			if c.currentIndex < len(c.items)-1 {
+				c.SetCurrentIndex(c.currentIndex + 1)
+			}
 			return true
-		case sdl.K_RETURN, sdl.K_KP_ENTER, sdl.K_SPACE:
-			b.openPopup()
+		case sdl.K_UP:
+			if c.currentIndex > 0 {
+				c.SetCurrentIndex(c.currentIndex - 1)
+			}
 			return true
-		case sdl.K_ESCAPE:
-			b.closePopup()
+		case sdl.K_SPACE, sdl.K_RETURN, sdl.K_KP_ENTER:
+			c.openPopup()
 			return true
 		}
 	}
 	return false
 }
 
-func (b *QComboBox) handlePopupEvent(event *sdl.Event, windowBounds QRect) bool {
-	if !b.popupOpen || !b.Enabled {
+func (c *QComboBox) Draw(renderer *sdl.Renderer) {
+	bounds := c.GetBounds()
+	if bounds.W <= 0 || bounds.H <= 0 {
+		return
+	}
+	palette := currentPalette()
+	rect := sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H}
+
+	bg := palette.button
+	border := palette.buttonBorder
+	if !c.Enabled {
+		bg = palette.disabledSurface
+		border = palette.border
+	} else if c.popupWin != nil || c.focused {
+		bg = palette.surface
+		border = palette.accent
+	} else if c.hovered {
+		bg = palette.buttonHover
+		border = palette.accent
+	}
+	if c.hasBackgroundColor {
+		bg = c.backgroundColor
+	}
+
+	drawSoftRoundedRect(renderer, rect, bg, border)
+
+	if c.Enabled && c.popupWin == nil && bounds.W > 4 && bounds.H > 3 {
+		hl := palette.buttonHighlight
+		renderer.SetDrawColor(hl.R, hl.G, hl.B, hl.A)
+		renderer.RenderLine(bounds.X+2, bounds.Y+1, bounds.X+bounds.W-3, bounds.Y+1)
+	}
+
+	// 右端ドロップダウン矢印
+	const arrowAreaW float32 = 26
+	arrowCol := palette.text
+	if !c.Enabled {
+		arrowCol = palette.disabledText
+	} else if c.popupWin != nil || c.hovered {
+		arrowCol = palette.accent
+	}
+	cx := bounds.X + bounds.W - arrowAreaW/2
+	cy := bounds.Y + bounds.H/2
+	renderer.SetDrawColor(arrowCol.R, arrowCol.G, arrowCol.B, arrowCol.A)
+	renderer.RenderLine(cx-4, cy-2, cx, cy+2)
+	renderer.RenderLine(cx-4, cy-1, cx, cy+3)
+	renderer.RenderLine(cx, cy+2, cx+4, cy-2)
+	renderer.RenderLine(cx, cy+3, cx+4, cy-1)
+
+	// テキストまたはプレースホルダー描画
+	if font := c.ResolveFont(); font != nil {
+		const padX float32 = 10
+		availW := max(bounds.W-padX-arrowAreaW, 0)
+		dispLabel := ""
+		isPlaceholder := false
+		if c.currentIndex >= 0 && c.currentIndex < len(c.items) {
+			dispLabel = c.items[c.currentIndex]
+		} else if c.placeholderText != "" {
+			dispLabel = c.placeholderText
+			isPlaceholder = true
+		}
+
+		if availW > 0 && dispLabel != "" {
+			disp := ElideTextTTF(font, dispLabel, availW)
+			_, th := MeasureText(font, disp)
+			ty := bounds.Y + (bounds.H-th)/2
+
+			tc := palette.text
+			if !c.Enabled {
+				tc = palette.disabledText
+			} else if isPlaceholder {
+				tc = palette.placeholder
+			} else if c.hasTextColor {
+				tc = c.textColor
+			}
+			RenderText(renderer, font, disp, bounds.X+padX, ty, tc)
+		}
+	}
+}
+
+func (c *QComboBox) HandlePopupEvent(event *sdl.Event) bool {
+	if c.popupWin == nil {
 		return false
 	}
-	popup := b.popupBounds(windowBounds)
+	localW := float32(c.popupWin.width)
+	localH := float32(c.popupWin.height)
+	vVis, vTrack, vThumb, vMaxY := c.popupScrollMetrics(localW, localH)
+	const padY float32 = 4
+
 	switch event.Type {
 	case sdl.EVENT_MOUSE_MOTION:
 		me := event.MouseMotionEvent()
-		if popup.Contains(me.X, me.Y) {
-			b.hoveredIndex = b.itemIndexAt(me.X, me.Y, popup)
+		c.scrollHovered = vVis && vTrack.Contains(me.X, me.Y)
+		if c.draggingScroll && vVis {
+			if movable := vTrack.H - vThumb.H; movable > 0 {
+				delta := me.Y - c.scrollDragStartY
+				c.scrollY = clampFloat32(c.scrollStartVal+(delta/movable)*vMaxY, 0, vMaxY)
+			}
 			return true
 		}
+		if me.Y >= padY && me.Y < localH-padY {
+			idx := int(((me.Y - padY) + c.scrollY) / comboItemHeight)
+			if idx >= 0 && idx < len(c.items) {
+				c.popupHoverIndex = idx
+			}
+		}
+		return true
 
 	case sdl.EVENT_MOUSE_BUTTON_DOWN:
 		be := event.MouseButtonEvent()
 		if be.Button != uint8(sdl.BUTTON_LEFT) {
 			return false
 		}
-		if popup.Contains(be.X, be.Y) {
-			b.pressedIndex = b.itemIndexAt(be.X, be.Y, popup)
+		if vVis && vTrack.Contains(be.X, be.Y) {
+			if vThumb.Contains(be.X, be.Y) {
+				c.draggingScroll = true
+				c.scrollDragStartY = be.Y
+				c.scrollStartVal = c.scrollY
+			} else if movable := vTrack.H - vThumb.H; movable > 0 {
+				ratio := clampFloat32((be.Y-vThumb.H/2-vTrack.Y)/movable, 0, 1)
+				c.scrollY = ratio * vMaxY
+				c.draggingScroll = true
+				c.scrollDragStartY = be.Y
+				c.scrollStartVal = c.scrollY
+			}
 			return true
 		}
-		if b.GetBounds().Contains(be.X, be.Y) {
-			b.closePopup()
-			return true
+		if be.Y >= padY && be.Y < localH-padY {
+			idx := int(((be.Y - padY) + c.scrollY) / comboItemHeight)
+			if idx >= 0 && idx < len(c.items) {
+				c.SetCurrentIndex(idx)
+				c.closePopup()
+			}
 		}
-		b.closePopup()
 		return true
 
 	case sdl.EVENT_MOUSE_BUTTON_UP:
-		be := event.MouseButtonEvent()
-		if be.Button == uint8(sdl.BUTTON_LEFT) {
-			if b.pressedIndex >= 0 {
-				index := b.itemIndexAt(be.X, be.Y, popup)
-				if index == b.pressedIndex {
-					b.activateIndex(index)
-				} else {
-					b.closePopup()
-				}
-				b.pressedIndex = -1
-				return true
-			}
-			return popup.Contains(be.X, be.Y)
+		if event.MouseButtonEvent().Button == uint8(sdl.BUTTON_LEFT) && c.draggingScroll {
+			c.draggingScroll = false
+			return true
 		}
 
 	case sdl.EVENT_MOUSE_WHEEL:
 		we := event.MouseWheelEvent()
-		if popup.Contains(we.MouseX, we.MouseY) {
-			delta := int(we.Y)
-			if delta == 0 && we.Y != 0 {
-				if we.Y > 0 {
-					delta = 1
-				} else {
-					delta = -1
-				}
-			}
-			b.firstVisible = clampInt(b.firstVisible-delta, 0, max(len(b.items)-b.popupRowCapacity(popup), 0))
-			return true
-		}
+		c.scrollY = clampFloat32(c.scrollY-we.Y*comboItemHeight*2, 0, vMaxY)
+		return true
 
 	case sdl.EVENT_KEY_DOWN:
-		if !b.focused {
-			return false
-		}
 		ke := event.KeyboardEvent()
 		switch ke.Key {
-		case sdl.K_UP:
-			b.moveHoveredIndex(-1, windowBounds)
+		case sdl.K_ESCAPE:
+			c.closePopup()
 			return true
 		case sdl.K_DOWN:
-			b.moveHoveredIndex(1, windowBounds)
-			return true
-		case sdl.K_RETURN, sdl.K_KP_ENTER, sdl.K_SPACE:
-			if b.hoveredIndex >= 0 {
-				b.activateIndex(b.hoveredIndex)
-			} else {
-				b.closePopup()
+			if c.popupHoverIndex < len(c.items)-1 {
+				c.popupHoverIndex++
 			}
 			return true
-		case sdl.K_ESCAPE:
-			b.closePopup()
+		case sdl.K_UP:
+			if c.popupHoverIndex > 0 {
+				c.popupHoverIndex--
+			}
+			return true
+		case sdl.K_RETURN, sdl.K_KP_ENTER:
+			if c.popupHoverIndex >= 0 && c.popupHoverIndex < len(c.items) {
+				c.SetCurrentIndex(c.popupHoverIndex)
+			}
+			c.closePopup()
 			return true
 		}
 	}
 	return false
 }
-func (b *QComboBox) Draw(renderer *sdl.Renderer) {
-	bounds := b.GetBounds()
-	if bounds.W <= 0 || bounds.H <= 0 {
-		return
-	}
+
+func (c *QComboBox) DrawPopup(renderer *sdl.Renderer, localBounds QRect) {
 	palette := currentPalette()
+	font := c.ResolveFont()
 
-	background := palette.button
-	border := palette.buttonBorder
-	textColor := palette.text
-	if b.hovered || b.popupOpen || b.focused {
-		border = palette.accent
-	}
-	if b.hovered || b.popupOpen {
-		background = palette.buttonHover
-	}
-	if b.pressed {
-		background = palette.buttonPressed
-	}
-	if !b.Enabled {
-		background = palette.disabledSurface
-		border = palette.border
-		textColor = palette.disabledText
-	}
-	if b.hasBackgroundColor {
-		background = b.backgroundColor
-	}
-	if b.hasTextColor {
-		textColor = b.textColor
-	}
+	renderer.SetDrawColor(palette.menu.R, palette.menu.G, palette.menu.B, 255)
+	renderer.RenderFillRect(&sdl.FRect{X: 0, Y: 0, W: localBounds.W, H: localBounds.H})
+	renderer.SetDrawColor(palette.menuBorder.R, palette.menuBorder.G, palette.menuBorder.B, 255)
+	renderer.RenderRect(&sdl.FRect{X: 0, Y: 0, W: localBounds.W, H: localBounds.H})
+	vVis, vTrack, vThumb, _ := c.popupScrollMetrics(localBounds.W, localBounds.H)
 
-	rect := sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H}
-	drawSoftRoundedRect(renderer, rect, background, border)
-
-	if b.Enabled && (b.popupOpen || b.focused) && bounds.W > 4 && bounds.H > 4 {
-		renderer.SetDrawColor(border.R, border.G, border.B, border.A)
-		renderer.RenderRect(&sdl.FRect{X: bounds.X + 1, Y: bounds.Y + 1, W: bounds.W - 2, H: bounds.H - 2})
-	} else if b.Enabled && !b.pressed && bounds.H > 3 {
-		hl := palette.buttonHighlight
-		renderer.SetDrawColor(hl.R, hl.G, hl.B, hl.A)
-		renderer.RenderLine(bounds.X+2, bounds.Y+1, bounds.X+bounds.W-3, bounds.Y+1)
+	const padY float32 = 4
+	rightMargin := float32(4)
+	if vVis {
+		rightMargin = 14
 	}
+	innerW := max(localBounds.W-4-rightMargin, 0)
 
-	arrowX := bounds.X + bounds.W - comboBoxArrowWidth
-	if bounds.W > comboBoxArrowWidth+12 {
-		prevMode, _ := renderer.DrawBlendMode()
-		renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
-		renderer.SetDrawColor(palette.border.R, palette.border.G, palette.border.B, 110)
-		renderer.RenderLine(arrowX, bounds.Y+5, arrowX, bounds.Y+bounds.H-5)
-		renderer.SetDrawBlendMode(prevMode)
-	}
-
-	arrowColor := textColor
-	if b.Enabled && (b.hovered || b.popupOpen) {
-		arrowColor = palette.accent
-	}
-	renderer.SetDrawColor(arrowColor.R, arrowColor.G, arrowColor.B, arrowColor.A)
-
-	cx := arrowX + comboBoxArrowWidth/2
-	cy := bounds.Y + bounds.H/2
-	if b.popupOpen {
-		renderer.RenderLine(cx-4.5, cy+2, cx, cy-2.5)
-		renderer.RenderLine(cx-4.5, cy+3, cx, cy-1.5)
-		renderer.RenderLine(cx, cy-2.5, cx+4.5, cy+2)
-		renderer.RenderLine(cx, cy-1.5, cx+4.5, cy+3)
-	} else {
-		renderer.RenderLine(cx-4.5, cy-2, cx, cy+2.5)
-		renderer.RenderLine(cx-4.5, cy-1, cx, cy+3.5)
-		renderer.RenderLine(cx, cy+2.5, cx+4.5, cy-2)
-		renderer.RenderLine(cx, cy+3.5, cx+4.5, cy-1)
-	}
-
-	if font := b.ResolveFont(); font != nil {
-		const padLeft float32 = 10
-		availW := max(bounds.W-comboBoxArrowWidth-padLeft-6, 0)
-		if availW <= 0 {
-			return
-		}
-		text := ElideTextTTF(font, b.CurrentText(), availW)
-		_, textHeight := MeasureText(font, text)
+	if font != nil && innerW > 0 {
 		prevClip, _ := renderer.ClipRect()
 		renderer.SetClipRect(&sdl.Rect{
-			X: int32(bounds.X + padLeft),
-			Y: int32(bounds.Y),
-			W: int32(availW),
-			H: int32(bounds.H),
+			X: 2,
+			Y: int32(padY),
+			W: int32(innerW + 2),
+			H: int32(max(localBounds.H-padY*2, 0)),
 		})
-		RenderText(renderer, font, text, bounds.X+padLeft, bounds.Y+(bounds.H-textHeight)/2, textColor)
+		curY := padY - c.scrollY
+		for i, item := range c.items {
+			if curY+comboItemHeight < 0 {
+				curY += comboItemHeight
+				continue
+			}
+			if curY > localBounds.H {
+				break
+			}
+
+			isHovered := i == c.popupHoverIndex
+			isSelected := i == c.currentIndex
+			r := sdl.FRect{X: 4, Y: curY + 1, W: innerW, H: comboItemHeight - 2}
+			if isHovered {
+				drawSoftRoundedRect(renderer, r, palette.accent, palette.accent)
+			}
+			tc := palette.text
+			if isHovered {
+				tc = selectionTextColor()
+			} else if isSelected {
+				tc = palette.accent
+			}
+
+			if isSelected {
+				renderer.SetDrawColor(tc.R, tc.G, tc.B, 255)
+				cx := r.X + 8
+				cy := r.Y + r.H/2
+				renderer.RenderLine(cx, cy, cx+3, cy+3)
+				renderer.RenderLine(cx+3, cy+3, cx+8, cy-3)
+			}
+
+			disp := ElideTextTTF(font, item, max(innerW-28, 0))
+			_, th := MeasureText(font, disp)
+			RenderText(renderer, font, disp, r.X+22, r.Y+(r.H-th)/2, tc)
+			curY += comboItemHeight
+		}
 		restoreClip(renderer, prevClip)
 	}
-}
 
-func (b *QComboBox) drawPopup(renderer *sdl.Renderer, windowBounds QRect) {
-	popup := b.popupBounds(windowBounds)
-	if popup.W <= 0 || popup.H <= 0 {
-		return
-	}
-	if b.hoveredIndex >= 0 {
-		b.ensureItemVisible(b.hoveredIndex, windowBounds)
-	}
-	palette := currentPalette()
-	background := palette.menu
-	if b.hasBackgroundColor {
-		background = b.backgroundColor
-	}
-
-	drawMenuShadow(renderer, popup)
-
-	renderer.SetDrawColor(background.R, background.G, background.B, background.A)
-	renderer.RenderFillRect(&sdl.FRect{X: popup.X, Y: popup.Y, W: popup.W, H: popup.H})
-	renderer.SetDrawColor(palette.menuBorder.R, palette.menuBorder.G, palette.menuBorder.B, palette.menuBorder.A)
-	renderer.RenderRect(&sdl.FRect{X: popup.X, Y: popup.Y, W: popup.W, H: popup.H})
-
-	font := b.ResolveFont()
-	if font == nil {
-		return
-	}
-	prevClip, _ := renderer.ClipRect()
-	renderer.SetClipRect(&sdl.Rect{
-		X: int32(popup.X + 1),
-		Y: int32(popup.Y + 1),
-		W: int32(popup.W - 2),
-		H: int32(popup.H - 2),
-	})
-
-	visibleCount := b.visibleItemCount(popup)
-	hasScrollbar := len(b.items) > visibleCount
-	itemRightPad := float32(4)
-	if hasScrollbar {
-		itemRightPad = 12
-	}
-
-	for row := 0; row < visibleCount; row++ {
-		index := b.firstVisible + row
-		itemY := popup.Y + comboBoxPopupPadY + float32(row)*comboBoxItemHeight
-		itemRect := sdl.FRect{
-			X: popup.X + 4,
-			Y: itemY + 1,
-			W: max(popup.W-4-itemRightPad, 0),
-			H: comboBoxItemHeight - 2,
+	if vVis {
+		renderer.SetDrawColor(palette.window.R, palette.window.G, palette.window.B, 255)
+		renderer.RenderFillRect(&sdl.FRect{X: vTrack.X, Y: vTrack.Y, W: vTrack.W, H: vTrack.H})
+		sbCol := palette.scrollbar
+		if c.draggingScroll || c.scrollHovered {
+			sbCol = palette.hoverBorder
 		}
-
-		switch index {
-		case b.hoveredIndex:
-			drawSoftRoundedRect(renderer, itemRect, palette.menuHover, palette.accent)
-		case b.currentIndex:
-			drawSoftRoundedRect(renderer, itemRect, palette.selection, palette.accent)
-		}
-
-		if index == b.currentIndex {
-			renderer.SetDrawColor(palette.accent.R, palette.accent.G, palette.accent.B, palette.accent.A)
-			cx := popup.X + 10
-			cy := itemY + comboBoxItemHeight/2
-			renderer.RenderLine(cx, cy, cx+3.5, cy+3.5)
-			renderer.RenderLine(cx+1, cy, cx+4.5, cy+3.5)
-			renderer.RenderLine(cx+3.5, cy+3.5, cx+10, cy-4.5)
-			renderer.RenderLine(cx+4.5, cy+3.5, cx+11, cy-4.5)
-		}
-
-		textColor := palette.text
-		if b.hasTextColor {
-			textColor = b.textColor
-		}
-		textX := popup.X + 26
-		textAvailW := max(popup.W-26-itemRightPad-4, 0)
-		text := ElideTextTTF(font, b.items[index], textAvailW)
-		_, textHeight := MeasureText(font, text)
-		RenderText(renderer, font, text, textX, itemY+(comboBoxItemHeight-textHeight)/2, textColor)
-	}
-
-	if hasScrollbar && visibleCount > 0 {
-		trackX := popup.X + popup.W - 8
-		trackY := popup.Y + comboBoxPopupPadY
-		trackH := max(popup.H-comboBoxPopupPadY*2, 0)
-		thumbH := max(trackH*(float32(visibleCount)/float32(len(b.items))), 16)
-		maxFirst := max(len(b.items)-visibleCount, 1)
-		thumbY := trackY + (trackH-thumbH)*(float32(b.firstVisible)/float32(maxFirst))
-
-		renderer.SetDrawColor(palette.scrollbar.R, palette.scrollbar.G, palette.scrollbar.B, palette.scrollbar.A)
-		renderer.RenderFillRect(&sdl.FRect{X: trackX, Y: thumbY, W: 4, H: thumbH})
-	}
-
-	restoreClip(renderer, prevClip)
-}
-
-func (b *QComboBox) openPopup() {
-	if len(b.items) == 0 {
-		return
-	}
-	b.popupOpen = true
-	b.hoveredIndex = b.currentIndex
-	if b.hoveredIndex < 0 {
-		b.hoveredIndex = 0
+		renderer.SetDrawColor(sbCol.R, sbCol.G, sbCol.B, sbCol.A)
+		renderer.RenderFillRect(&sdl.FRect{X: vThumb.X + 1, Y: vThumb.Y, W: vThumb.W - 2, H: vThumb.H})
 	}
 }
 
-func (b *QComboBox) closePopup() {
-	b.popupOpen = false
-	b.pressedIndex = -1
-	b.hoveredIndex = -1
+func (c *QComboBox) OnPopupClosed() {
+	c.popupWin = nil
+	c.draggingScroll = false
 }
 
-func (b *QComboBox) activateIndex(index int) {
-	if index < 0 || index >= len(b.items) {
-		b.closePopup()
-		return
+func clampFloat32(v, minV, maxV float32) float32 {
+	if v < minV {
+		return minV
 	}
-	b.setCurrentIndex(index)
-	b.Activated.Emit(index)
-	b.closePopup()
-}
-
-func (b *QComboBox) moveCurrentIndex(delta int) {
-	if len(b.items) == 0 {
-		return
+	if v > maxV {
+		return maxV
 	}
-	index := b.currentIndex + delta
-	b.setCurrentIndex(clampInt(index, 0, len(b.items)-1))
-}
-
-func (b *QComboBox) moveHoveredIndex(delta int, windowBounds QRect) {
-	if len(b.items) == 0 {
-		return
-	}
-	index := b.hoveredIndex
-	if index < 0 {
-		index = b.currentIndex
-	}
-	b.hoveredIndex = clampInt(index+delta, 0, len(b.items)-1)
-	b.ensureItemVisible(b.hoveredIndex, windowBounds)
-}
-
-func (b *QComboBox) ensureItemVisible(index int, windowBounds QRect) {
-	popup := b.popupBounds(windowBounds)
-	capacity := b.popupRowCapacity(popup)
-	if capacity <= 0 {
-		return
-	}
-	if index < b.firstVisible {
-		b.firstVisible = index
-	} else if index >= b.firstVisible+capacity {
-		b.firstVisible = index - capacity + 1
-	}
-	b.firstVisible = clampInt(b.firstVisible, 0, max(len(b.items)-capacity, 0))
-}
-
-func (b *QComboBox) popupBounds(windowBounds QRect) QRect {
-	if !b.popupOpen || len(b.items) == 0 || windowBounds.W <= 0 || windowBounds.H <= 0 {
-		return QRect{}
-	}
-	bounds := b.GetBounds()
-	if bounds.W <= 0 || bounds.H <= 0 {
-		return QRect{}
-	}
-	desiredRows := min(len(b.items), comboBoxMaxItemCount)
-	desiredHeight := float32(desiredRows)*comboBoxItemHeight + comboBoxPopupPadY*2
-	belowSpace := windowBounds.Y + windowBounds.H - (bounds.Y + bounds.H)
-	aboveSpace := bounds.Y - windowBounds.Y
-	openBelow := belowSpace >= desiredHeight || belowSpace >= aboveSpace
-	availableSpace := belowSpace
-	y := bounds.Y + bounds.H + 2
-	if !openBelow {
-		availableSpace = aboveSpace
-	}
-	visibleRows := min(desiredRows, int(max(availableSpace-comboBoxPopupPadY*2-2, 0)/comboBoxItemHeight))
-	if visibleRows <= 0 {
-		return QRect{}
-	}
-	height := float32(visibleRows)*comboBoxItemHeight + comboBoxPopupPadY*2
-	if !openBelow {
-		y = bounds.Y - height - 2
-	}
-	width := min(bounds.W, windowBounds.W)
-	x := clampFloat32(bounds.X, windowBounds.X, windowBounds.X+windowBounds.W-width)
-	return QRect{X: x, Y: y, W: width, H: height}
-}
-
-func (b *QComboBox) visibleItemCount(popup QRect) int {
-	capacity := b.popupRowCapacity(popup)
-	if capacity <= 0 || b.firstVisible >= len(b.items) {
-		return 0
-	}
-	return min(capacity, len(b.items)-b.firstVisible)
-}
-
-func (b *QComboBox) popupRowCapacity(popup QRect) int {
-	if popup.H <= comboBoxPopupPadY*2 {
-		return 0
-	}
-	return int((popup.H - comboBoxPopupPadY*2) / comboBoxItemHeight)
-}
-
-func (b *QComboBox) itemIndexAt(x, y float32, popup QRect) int {
-	row := int((y - popup.Y - comboBoxPopupPadY) / comboBoxItemHeight)
-	if row < 0 || row >= b.visibleItemCount(popup) {
-		return -1
-	}
-	return b.firstVisible + row
-}
-
-func clampFloat32(value, minValue, maxValue float32) float32 {
-	if value < minValue {
-		return minValue
-	}
-	if value > maxValue {
-		return maxValue
-	}
-	return value
+	return v
 }

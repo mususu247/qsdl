@@ -60,6 +60,18 @@ func (s *QSplitter) AddWidget(w QWidget) {
 	s.updateLayout()
 }
 
+func (s *QSplitter) SetOrientation(o QLayoutDirection) {
+	if s.orientation == o {
+		return
+	}
+	s.orientation = o
+	s.updateLayout()
+}
+
+func (s *QSplitter) Orientation() QLayoutDirection {
+	return s.orientation
+}
+
 func (s *QSplitter) SetSizes(weights []float32) {
 	if len(weights) != len(s.widgets) || len(weights) == 0 {
 		return

@@ -40,6 +40,8 @@ type QTabWidget struct {
 	focused         bool
 	tabsClosable    bool
 	tabPosition     QTabPosition
+	Movable         bool
+	DocumentMode    bool
 
 	CurrentChanged    QSignal[int]
 	TabCloseRequested QSignal[int]
@@ -54,6 +56,10 @@ func NewQTabWidget() *QTabWidget {
 		pressedCloseTab: -1,
 	}
 }
+
+func (tw *QTabWidget) SetTabsClosable(closable bool) { tw.tabsClosable = closable }
+func (tw *QTabWidget) SetMovable(movable bool)       { tw.Movable = movable }
+func (tw *QTabWidget) SetDocumentMode(mode bool)     { tw.DocumentMode = mode }
 
 func (w *QTabWidget) AddTab(title string, page QWidget) int {
 	if page == nil {
@@ -102,11 +108,10 @@ func (w *QTabWidget) RemoveTab(index int) error {
 	return nil
 }
 
-func (w *QTabWidget) Count() int                    { return len(w.pages) }
-func (w *QTabWidget) SetTabsClosable(closable bool) { w.tabsClosable = closable }
-func (w *QTabWidget) TabsClosable() bool            { return w.tabsClosable }
-func (w *QTabWidget) CurrentIndex() int             { return w.currentIndex }
-func (w *QTabWidget) TabPosition() QTabPosition     { return w.tabPosition }
+func (w *QTabWidget) Count() int                { return len(w.pages) }
+func (w *QTabWidget) TabsClosable() bool        { return w.tabsClosable }
+func (w *QTabWidget) CurrentIndex() int         { return w.currentIndex }
+func (w *QTabWidget) TabPosition() QTabPosition { return w.tabPosition }
 
 func (w *QTabWidget) SetTabEnabled(index int, enabled bool) error {
 	if index < 0 || index >= len(w.pages) {

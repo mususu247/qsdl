@@ -55,12 +55,28 @@ func NewQSlider(orientation QLayoutDirection) *QSlider {
 	}
 }
 
+func (s *QSlider) SetOrientation(o QLayoutDirection)  { s.orientation = o }
+func (s *QSlider) OrientationValue() QLayoutDirection { return s.orientation }
+func (s *QSlider) SetSingleStep(step int) {
+	if step > 0 {
+		s.SingleStep = step
+	}
+}
+func (s *QSlider) SetPageStep(step int) {
+	if step > 0 {
+		s.PageStep = step
+	}
+}
+
+func (s *QSlider) SizeHint() (float32, float32) {
+	if s.orientation == QDirectionVertical {
+		return 28, 120
+	}
+	return 140, 28
+}
+
 func (s *QSlider) Value() int                    { return s.value }
 func (s *QSlider) Orientation() QLayoutDirection { return s.orientation }
-
-func (s *QSlider) SetOrientation(orientation QLayoutDirection) {
-	s.orientation = orientation
-}
 
 func (s *QSlider) SetRange(minVal, maxVal int) {
 	if maxVal < minVal {
@@ -85,18 +101,6 @@ func (s *QSlider) SetMaximum(maxVal int) {
 		s.Minimum = maxVal
 	}
 	s.SetValue(s.value)
-}
-
-func (s *QSlider) SetSingleStep(step int) {
-	if step > 0 {
-		s.SingleStep = step
-	}
-}
-
-func (s *QSlider) SetPageStep(step int) {
-	if step > 0 {
-		s.PageStep = step
-	}
 }
 
 func (s *QSlider) SetTickPosition(pos QTickPosition) { s.TickPosition = pos }

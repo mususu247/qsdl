@@ -76,7 +76,6 @@ type QPlainTextEdit struct {
 	CursorPositionChanged QSignal[struct{}]
 }
 
-// 79 Line.
 func NewQPlainTextEdit(placeholder string) *QPlainTextEdit {
 	return &QPlainTextEdit{
 		PlaceholderText:   placeholder,
@@ -89,12 +88,10 @@ func NewQPlainTextEdit(placeholder string) *QPlainTextEdit {
 	}
 }
 
-// 92 Line.
 func (pe *QPlainTextEdit) ToPlainText() string {
 	return string(pe.runes)
 }
 
-// 97 Line.
 func (pe *QPlainTextEdit) SetLineWrapMode(mode QPlainTextLineWrapMode) {
 	pe.LineWrapMode = mode
 	if mode == QPlainTextWidgetWidth {
@@ -102,18 +99,15 @@ func (pe *QPlainTextEdit) SetLineWrapMode(mode QPlainTextLineWrapMode) {
 	}
 }
 
-// 105 Line.
 func (pe *QPlainTextEdit) SetLineNumbersVisible(visible bool) {
 	pe.LineNumbers = visible
 }
 
-// 110 Line.
 func (pe *QPlainTextEdit) SetMaximumBlockCount(count int) {
 	pe.MaximumBlockCount = max(count, 0)
 	pe.trimBlocksIfNeeded()
 }
 
-// 116 Line.
 func (pe *QPlainTextEdit) SetPlainText(text string) {
 	norm := strings.ReplaceAll(text, "\r\n", "\n")
 	norm = strings.ReplaceAll(norm, "\r", "\n")
@@ -130,7 +124,6 @@ func (pe *QPlainTextEdit) SetPlainText(text string) {
 	pe.CursorPositionChanged.Emit(struct{}{})
 }
 
-// 133 Line.
 func (pe *QPlainTextEdit) AppendPlainText(text string) {
 	norm := strings.ReplaceAll(text, "\r\n", "\n")
 	norm = strings.ReplaceAll(norm, "\r", "\n")
@@ -144,7 +137,6 @@ func (pe *QPlainTextEdit) AppendPlainText(text string) {
 	pe.TextChanged.Emit(struct{}{})
 }
 
-// 147 Line.
 func (pe *QPlainTextEdit) Clear() {
 	if len(pe.runes) == 0 {
 		return
@@ -158,7 +150,6 @@ func (pe *QPlainTextEdit) Clear() {
 	pe.TextChanged.Emit(struct{}{})
 }
 
-// 161 Line.
 func (pe *QPlainTextEdit) trimBlocksIfNeeded() {
 	if pe.MaximumBlockCount <= 0 {
 		return
@@ -171,7 +162,6 @@ func (pe *QPlainTextEdit) trimBlocksIfNeeded() {
 	}
 }
 
-// 174 Line.
 func (pe *QPlainTextEdit) pushUndo() {
 	const maxHistory = 64
 	state := plainUndoState{text: string(pe.runes), cursor: pe.cursorPos}
@@ -185,7 +175,6 @@ func (pe *QPlainTextEdit) pushUndo() {
 	pe.redoStack = nil
 }
 
-// 188 Line.
 func (pe *QPlainTextEdit) Undo() {
 	if pe.ReadOnly || len(pe.undoStack) == 0 {
 		return
@@ -199,7 +188,6 @@ func (pe *QPlainTextEdit) Undo() {
 	pe.TextChanged.Emit(struct{}{})
 }
 
-// 202  Line.
 func (pe *QPlainTextEdit) Redo() {
 	if pe.ReadOnly || len(pe.redoStack) == 0 {
 		return
@@ -213,7 +201,6 @@ func (pe *QPlainTextEdit) Redo() {
 	pe.TextChanged.Emit(struct{}{})
 }
 
-// 216 Line.
 func (pe *QPlainTextEdit) SetReadOnly(ro bool) {
 	pe.ReadOnly = ro
 	if ro {
@@ -221,7 +208,6 @@ func (pe *QPlainTextEdit) SetReadOnly(ro bool) {
 	}
 }
 
-// 224 Line.
 func (pe *QPlainTextEdit) clearFocusOnly() {
 	pe.focused = false
 	pe.hasInputWindow = false
@@ -229,7 +215,6 @@ func (pe *QPlainTextEdit) clearFocusOnly() {
 	pe.selAnchor = -1
 }
 
-// 232 Line.
 func (pe *QPlainTextEdit) SetFocus(focused bool, winID sdl.WindowID) {
 	if pe.focused == focused {
 		if focused {
@@ -262,12 +247,10 @@ func (pe *QPlainTextEdit) SetFocus(focused bool, winID sdl.WindowID) {
 	}
 }
 
-// 265 Line.
 func (pe *QPlainTextEdit) hasSelection() bool {
 	return pe.selAnchor >= 0 && pe.selAnchor != pe.cursorPos
 }
 
-// 270 Line.
 func (pe *QPlainTextEdit) selectionRange() (int, int) {
 	if !pe.hasSelection() {
 		return pe.cursorPos, pe.cursorPos
@@ -278,7 +261,6 @@ func (pe *QPlainTextEdit) selectionRange() (int, int) {
 	return pe.cursorPos, pe.selAnchor
 }
 
-// 281 Line.
 func (pe *QPlainTextEdit) deleteSelection() {
 	if !pe.hasSelection() {
 		return
@@ -289,7 +271,6 @@ func (pe *QPlainTextEdit) deleteSelection() {
 	pe.selAnchor = -1
 }
 
-// 292 Line.
 func (pe *QPlainTextEdit) insertRunes(ins []rune) {
 	if len(ins) == 0 {
 		return
@@ -309,7 +290,6 @@ func (pe *QPlainTextEdit) insertRunes(ins []rune) {
 	pe.CursorPositionChanged.Emit(struct{}{})
 }
 
-// 312 Line.
 func (pe *QPlainTextEdit) gutterWidth(font *ttf.Font) float32 {
 	if !pe.LineNumbers && !pe.CodeFolding {
 		return 0
@@ -335,7 +315,6 @@ func (pe *QPlainTextEdit) gutterWidth(font *ttf.Font) float32 {
 	return max(w, 36)
 }
 
-// 338 Line.
 func (pe *QPlainTextEdit) buildVisualLines(font *ttf.Font, wrapW float32) ([]plainVisualLine, float32) {
 	var lines []plainVisualLine
 	var maxLineW float32
@@ -419,7 +398,6 @@ func (pe *QPlainTextEdit) buildVisualLines(font *ttf.Font, wrapW float32) ([]pla
 	return lines, maxLineW
 }
 
-// 422 Line.
 func (pe *QPlainTextEdit) scrollMetrics(font *ttf.Font) (
 	vVis bool, vTrack, vThumb QRect, maxY float32,
 	hVis bool, hTrack, hThumb QRect, maxX float32,
@@ -487,7 +465,6 @@ func (pe *QPlainTextEdit) scrollMetrics(font *ttf.Font) (
 	return
 }
 
-// 490 Line.
 func (pe *QPlainTextEdit) cursorFromScreenPos(font *ttf.Font, textArea QRect, lines []plainVisualLine, lineH, px, py float32) int {
 	if len(lines) == 0 {
 		return 0
@@ -515,7 +492,6 @@ func (pe *QPlainTextEdit) cursorFromScreenPos(font *ttf.Font, textArea QRect, li
 	return bestPos
 }
 
-// 518 Line.
 func (pe *QPlainTextEdit) ensureCursorVisible(font *ttf.Font) {
 	_, _, _, maxY, _, _, _, maxX, textArea, lines, lineH := pe.scrollMetrics(font)
 	const padX float32 = 8
@@ -552,7 +528,6 @@ func (pe *QPlainTextEdit) ensureCursorVisible(font *ttf.Font) {
 	}
 }
 
-// 555 Line.
 func (pe *QPlainTextEdit) HandleEvent(event *sdl.Event) bool {
 	if !pe.Enabled {
 		return false
@@ -894,7 +869,6 @@ func (pe *QPlainTextEdit) HandleEvent(event *sdl.Event) bool {
 	return false
 }
 
-// 897 Line.
 func (pe *QPlainTextEdit) Draw(renderer *sdl.Renderer) {
 	bounds := pe.GetBounds()
 	if bounds.W <= 0 || bounds.H <= 0 {
@@ -1133,7 +1107,6 @@ func (pe *QPlainTextEdit) Draw(renderer *sdl.Renderer) {
 	}
 }
 
-// 1136 Line.
 func (pe *QPlainTextEdit) SetCodeFolding(enable bool) {
 	pe.CodeFolding = enable
 	if !enable {
@@ -1141,7 +1114,6 @@ func (pe *QPlainTextEdit) SetCodeFolding(enable bool) {
 	}
 }
 
-// 1144 Line.
 func (pe *QPlainTextEdit) FoldBlock(blockIdx int) {
 	if pe.foldedBlocks == nil {
 		pe.foldedBlocks = make(map[int]bool)
@@ -1149,12 +1121,10 @@ func (pe *QPlainTextEdit) FoldBlock(blockIdx int) {
 	pe.foldedBlocks[blockIdx] = true
 }
 
-// 1152 Line.
 func (pe *QPlainTextEdit) UnfoldBlock(blockIdx int) {
 	delete(pe.foldedBlocks, blockIdx)
 }
 
-// 1157 Line.
 func (pe *QPlainTextEdit) ToggleFoldBlock(blockIdx int) {
 	if pe.foldedBlocks[blockIdx] {
 		pe.UnfoldBlock(blockIdx)
@@ -1163,7 +1133,6 @@ func (pe *QPlainTextEdit) ToggleFoldBlock(blockIdx int) {
 	}
 }
 
-// 1166 Line.
 func (pe *QPlainTextEdit) FoldAll() {
 	ranges := pe.computeFoldRanges()
 	if pe.foldedBlocks == nil {
@@ -1174,12 +1143,10 @@ func (pe *QPlainTextEdit) FoldAll() {
 	}
 }
 
-// 1177 Line.
 func (pe *QPlainTextEdit) UnfoldAll() {
 	pe.foldedBlocks = make(map[int]bool)
 }
 
-// 1182 Line.
 func (pe *QPlainTextEdit) computeFoldRanges() map[int]int {
 	ranges := make(map[int]int)
 	if !pe.CodeFolding {

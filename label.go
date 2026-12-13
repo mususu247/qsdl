@@ -26,6 +26,7 @@ type QLabel struct {
 	Alignment QAlignment
 	WordWrap  bool
 	Color     sdl.Color
+	Margin    float32
 
 	hasCustomColor bool
 	padding        float32
@@ -40,16 +41,23 @@ func NewQLabel(text string) *QLabel {
 	}
 }
 
-func (l *QLabel) SetText(text string) {
-	l.Text = text
-}
+func (l *QLabel) SetText(text string)       { l.Text = text }
+func (l *QLabel) SetWordWrap(wrap bool)     { l.WordWrap = wrap }
+func (l *QLabel) SetAlignment(a QAlignment) { l.Alignment = a }
+func (l *QLabel) SetMargin(margin float32)  { l.Margin = max(margin, 0) }
 
-func (l *QLabel) SetAlignment(align QAlignment) {
-	l.Alignment = align
-}
-
-func (l *QLabel) SetWordWrap(wrap bool) {
-	l.WordWrap = wrap
+func (l *QLabel) SizeHint() (float32, float32) {
+	font := l.ResolveFont()
+	h := float32(24)
+	w := float32(60)
+	if font != nil {
+		h = max(float32(font.Height())+6, 22)
+		if l.Text != "" {
+			tw, _ := MeasureText(font, l.Text)
+			w = tw + l.Margin*2 + 8
+		}
+	}
+	return w, h
 }
 
 func (l *QLabel) SetColor(r, g, b, a uint8) {

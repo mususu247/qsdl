@@ -40,6 +40,18 @@ func NewQFrame() *QFrame {
 	}
 }
 
+func (f *QFrame) FrameWidth() float32 { return f.lineWidth }
+
+func (f *QFrame) SizeHint() (float32, float32) {
+	if f.shape == QFrameHLine {
+		return 120, max(f.lineWidth+4, 6)
+	}
+	if f.shape == QFrameVLine {
+		return max(f.lineWidth+4, 6), 120
+	}
+	return 160, 100
+}
+
 func (f *QFrame) SetFrameShape(shape QFrameShape) {
 	f.shape = shape
 	f.updateLayout()

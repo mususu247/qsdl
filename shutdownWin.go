@@ -16,7 +16,6 @@ type windowsMessage struct {
 	message uint32
 }
 
-// isWindows11 は OS のバージョン情報から Windows 11（Build 22000 以上）かどうかを判定します。
 func isWindows11() bool {
 	ver := windows.RtlGetVersion()
 	if ver == nil {
@@ -26,7 +25,6 @@ func isWindows11() bool {
 }
 
 func installPlatformShutdownHook(app *QApplication) (func(), error) {
-	// Windows 11 以外（Windows 10 等）ではフックを登録しない
 	if !isWindows11() {
 		return nil, nil
 	}

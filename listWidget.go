@@ -609,3 +609,5 @@ func (l *QListWidget) itemCheckBoxRect(row int) (drawRect, hitRect QRect) {
 	}
 	return drawRect, hitRect
 }
+
+func (l *QListWidget) SizeHint() (float32, float32) { return 200, 160 }

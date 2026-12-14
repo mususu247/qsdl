@@ -66,7 +66,6 @@ type QTextEdit struct {
 	TextChanged QSignal[string]
 }
 
-// 69 Line.
 func NewQTextEdit(placeholder string) *QTextEdit {
 	return &QTextEdit{
 		PlaceholderText: placeholder,
@@ -80,21 +79,18 @@ func NewQTextEdit(placeholder string) *QTextEdit {
 
 func (te *QTextEdit) SetPlaceholderText(text string) { te.PlaceholderText = text }
 
-// 81 Line.
 func (te *QTextEdit) SetLineWrapMode(mode QLineWrapMode) {
 	te.lineWrapMode = mode
 	te.scrollX = 0
 	te.manualScroll = false
 }
 
-// 88 Line.
 func (te *QTextEdit) SetLineWrapColumnOrWidth(width int) {
 	te.lineWrapWidth = width
 	te.scrollX = 0
 	te.manualScroll = false
 }
 
-// 95 Line.
 func (te *QTextEdit) lineWrapAvailableWidth(font *ttf.Font, widgetWidth float32) float32 {
 	switch te.lineWrapMode {
 	case NoWrap:
@@ -112,12 +108,10 @@ func (te *QTextEdit) lineWrapAvailableWidth(font *ttf.Font, widgetWidth float32)
 	}
 }
 
-// 113 Line.
 func (te *QTextEdit) ToPlainText() string {
 	return string(te.runes)
 }
 
-// 118 Line.
 func (te *QTextEdit) SetPlainText(text string) {
 	normalized := strings.ReplaceAll(text, "\r\n", "\n")
 	normalized = strings.ReplaceAll(normalized, "\r", "\n")
@@ -132,7 +126,6 @@ func (te *QTextEdit) SetPlainText(text string) {
 	te.TextChanged.Emit(te.ToPlainText())
 }
 
-// 133 Line.
 func (te *QTextEdit) SetMaxLength(maxLength int16) {
 	if maxLength < 0 {
 		maxLength = 0
@@ -154,7 +147,6 @@ func (te *QTextEdit) SetMaxLength(maxLength int16) {
 	}
 }
 
-// 155 Line.
 func (te *QTextEdit) SetReadOnly(readOnly bool) {
 	te.ReadOnly = readOnly
 	if readOnly {
@@ -180,7 +172,6 @@ func (te *QTextEdit) SetReadOnly(readOnly bool) {
 	}
 }
 
-// 181 Line.
 func (te *QTextEdit) Append(text string) {
 	normalized := strings.ReplaceAll(text, "\r\n", "\n")
 	added := []rune(normalized)
@@ -197,12 +188,10 @@ func (te *QTextEdit) Append(text string) {
 	te.TextChanged.Emit(te.ToPlainText())
 }
 
-// 198 Line.
 func (te *QTextEdit) Clear() {
 	te.SetPlainText("")
 }
 
-// 203 Line.
 func (te *QTextEdit) clearFocusOnly() {
 	te.focused = false
 	te.hasInputWindow = false
@@ -210,7 +199,6 @@ func (te *QTextEdit) clearFocusOnly() {
 	te.selAnchor = -1
 }
 
-// 211 Line.
 func (te *QTextEdit) SetFocus(focused bool, winID sdl.WindowID) {
 	if te.focused == focused {
 		if focused {
@@ -244,12 +232,10 @@ func (te *QTextEdit) SetFocus(focused bool, winID sdl.WindowID) {
 	}
 }
 
-// 245 Line.
 func (te *QTextEdit) hasSelection() bool {
 	return te.selAnchor >= 0 && te.selAnchor != te.cursorPos
 }
 
-// 250 Line.
 func (te *QTextEdit) selectionRange() (int, int) {
 	if !te.hasSelection() {
 		return te.cursorPos, te.cursorPos
@@ -260,7 +246,6 @@ func (te *QTextEdit) selectionRange() (int, int) {
 	return te.cursorPos, te.selAnchor
 }
 
-// 261 Line.
 func (te *QTextEdit) deleteSelection() {
 	if !te.hasSelection() {
 		return
@@ -271,7 +256,6 @@ func (te *QTextEdit) deleteSelection() {
 	te.selAnchor = -1
 }
 
-// 272 Line.
 func (te *QTextEdit) insertRunesAtCursor(ins []rune) {
 	if te.hasSelection() {
 		te.deleteSelection()
@@ -295,7 +279,6 @@ func (te *QTextEdit) insertRunesAtCursor(ins []rune) {
 	te.TextChanged.Emit(te.ToPlainText())
 }
 
-// 296 Line.
 func (te *QTextEdit) buildLineInfos(font *ttf.Font, wrapWidth float32) []textLineInfo {
 	var lines []textLineInfo
 	appendLine := func(start, end int) {
@@ -353,7 +336,6 @@ func (te *QTextEdit) buildLineInfos(font *ttf.Font, wrapWidth float32) []textLin
 	return lines
 }
 
-// 354 Line.
 func locateCursorLine(lines []textLineInfo, pos int) (lineIdx int, colRuneIdx int) {
 	for i := 1; i < len(lines); i++ {
 		if pos == lines[i].startIdx && lines[i-1].endIdx == pos {
@@ -369,7 +351,6 @@ func locateCursorLine(lines []textLineInfo, pos int) (lineIdx int, colRuneIdx in
 	return last, len([]rune(lines[last].text))
 }
 
-// 370 Line.
 func (te *QTextEdit) HandleEvent(event *sdl.Event) bool {
 	if !te.Enabled {
 		return false
@@ -697,7 +678,6 @@ func (te *QTextEdit) HandleEvent(event *sdl.Event) bool {
 	return false
 }
 
-// 698 Line.
 func (te *QTextEdit) findColInLine(font *ttf.Font, lineText string, targetRelX float32) int {
 	lineRunes := []rune(lineText)
 	if font == nil || targetRelX <= 0 || len(lineRunes) == 0 {
@@ -716,7 +696,6 @@ func (te *QTextEdit) findColInLine(font *ttf.Font, lineText string, targetRelX f
 	return bestCol
 }
 
-// 717 Line.
 func (te *QTextEdit) findClosestCursorPos2D(font *ttf.Font, bounds QRect, padX, padY, wrapWidth, clickX, clickY float32) int {
 	lines := te.buildLineInfos(font, wrapWidth)
 	if font == nil || len(lines) == 0 {
@@ -736,7 +715,6 @@ func (te *QTextEdit) findClosestCursorPos2D(font *ttf.Font, bounds QRect, padX, 
 	return lines[lineIdx].startIdx + col
 }
 
-// 737 Line.
 func (te *QTextEdit) Draw(renderer *sdl.Renderer) {
 	bounds := te.GetBounds()
 	if bounds.W <= 0 || bounds.H <= 0 {
@@ -972,7 +950,6 @@ func (te *QTextEdit) Draw(renderer *sdl.Renderer) {
 	}
 }
 
-// 973 Line.
 func (te *QTextEdit) calcScrollBarMetrics(font *ttf.Font, bounds QRect) scrollBarMetrics {
 	const padY float32 = 8.0
 	const scrollBarW float32 = 10.0
@@ -1034,3 +1011,5 @@ func (te *QTextEdit) calcScrollBarMetrics(font *ttf.Font, bounds QRect) scrollBa
 		maxScrollY: maxScrollY,
 	}
 }
+
+func (te *QTextEdit) SizeHint() (float32, float32) { return 240, 140 }

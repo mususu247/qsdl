@@ -369,3 +369,7 @@ func (b *QToolButton) Draw(renderer *sdl.Renderer) {
 		renderer.RenderLine(cx, cy+1.5, cx+2.5, cy-1.5)
 	}
 }
+
+func (tb *QToolBar) SizeHint() (float32, float32) {
+	return 200, toolBarDefaultHeight
+}

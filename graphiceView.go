@@ -800,3 +800,5 @@ func (v *QGraphicsView) scrollBarMetrics() (
 
 	return vVis, vTrack, vThumb, minPanY, maxPanY, hVis, hTrack, hThumb, minPanX, maxPanX, vp
 }
+
+func (v *QGraphicsView) SizeHint() (float32, float32) { return 300, 220 }

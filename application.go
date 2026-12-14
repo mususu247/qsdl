@@ -237,10 +237,11 @@ func (a *QApplication) Exit(returnCode int) {
 	a.exitCode = returnCode
 	a.running = false
 	a.CloseAllPopups()
-	for len(a.windows) > 0 {
-		w := a.windows[len(a.windows)-1]
-		w.Close()
+	for _, w := range a.windows {
+		w.visible = false
+		w.destroy()
 	}
+	a.windows = nil
 }
 
 func (a *QApplication) Quit() {
@@ -255,7 +256,6 @@ func (a *QApplication) dispatchEvent(event *sdl.Event) {
 
 	winID := extractEventWindowID(event)
 
-	// 1. 独立ポップアップウィンドウ宛てのイベント
 	if pop := a.popupByID(winID); pop != nil {
 		if event.Type == sdl.EVENT_WINDOW_CLOSE_REQUESTED {
 			pop.Close()
@@ -265,18 +265,15 @@ func (a *QApplication) dispatchEvent(event *sdl.Event) {
 		return
 	}
 
-	// 2. ポップアップ展開中にメインウィンドウ側がクリックされた場合は、ポップアップを閉じる
 	if len(a.popups) > 0 {
 		if event.Type == sdl.EVENT_MOUSE_BUTTON_DOWN {
 			a.CloseAllPopups()
-			// メニューバー上の別項目クリックなどはそのままメインウィンドウにも渡す
 		} else if event.Type == sdl.EVENT_KEY_DOWN && event.KeyboardEvent().Key == sdl.K_ESCAPE {
 			a.CloseAllPopups()
 			return
 		}
 	}
 
-	// 3. 通常メインウィンドウ宛てのイベント
 	if win := a.WindowByID(winID); win != nil {
 		if event.Type == sdl.EVENT_WINDOW_CLOSE_REQUESTED {
 			win.Close()

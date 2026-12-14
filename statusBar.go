@@ -110,6 +110,10 @@ func (s *QStatusBar) Draw(renderer *sdl.Renderer) {
 	restoreClip(renderer, prevClip)
 }
 
+func (sb *QStatusBar) SizeHint() (float32, float32) {
+	return 200, float32(defaultStatusBarHeight)
+}
+
 func statusBarTextColor(background sdl.Color) sdl.Color {
 	luminance := 299*uint32(background.R) + 587*uint32(background.G) + 114*uint32(background.B)
 	if luminance >= 150_000 {

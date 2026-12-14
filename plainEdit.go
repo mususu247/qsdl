@@ -1223,3 +1223,5 @@ func (pe *QPlainTextEdit) computeFoldRanges() map[int]int {
 	}
 	return ranges
 }
+
+func (pe *QPlainTextEdit) SizeHint() (float32, float32) { return 260, 160 }

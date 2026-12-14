@@ -1372,3 +1372,5 @@ func (t *QTableWidget) pasteFromClipboard() {
 	t.currentCol = endC
 	t.ensureCellVisible(endR, endC)
 }
+
+func (t *QTableWidget) SizeHint() (float32, float32) { return 300, 200 }

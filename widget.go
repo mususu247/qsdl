@@ -23,6 +23,8 @@ type QWidget interface {
 	SetBounds(r QRect)
 	Children() []QWidget
 	AddChild(w QWidget)
+	SetGeometry(x, y, w, h float32)
+	Geometry() QRect
 }
 
 type QBaseWidget struct {
@@ -184,6 +186,7 @@ func (b *QBaseWidget) SetGeometry(x, y, w, h float32) {
 func (b *QBaseWidget) Geometry() QRect {
 	return b.GetBounds()
 }
+
 func restoreClip(renderer *sdl.Renderer, prev sdl.Rect) {
 	if prev.W > 0 && prev.H > 0 {
 		renderer.SetClipRect(&prev)

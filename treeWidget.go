@@ -1004,3 +1004,5 @@ func (t *QTreeWidget) Draw(renderer *sdl.Renderer) {
 	renderer.SetDrawColor(border.R, border.G, border.B, border.A)
 	renderer.RenderRect(&sdl.FRect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H})
 }
+
+func (tw *QTreeWidget) SizeHint() (float32, float32) { return 240, 180 }

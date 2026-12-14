@@ -193,7 +193,7 @@ func (w *QDateTimeEdit) SetCalendarLocale(loc QCalendarLocale) {
 }
 
 func (w *QDateTimeEdit) calendarLocale() QCalendarLocale {
-	if w.CalendarLocale.Weekdays[0] == "" {
+	if w.CalendarLocale.weekdays[0] == "" {
 		return CalendarLocaleJA
 	}
 	return w.CalendarLocale
@@ -832,7 +832,7 @@ func (w *QDateTimeEdit) DrawPopup(renderer *sdl.Renderer, localBounds QRect) {
 
 	const gridX float32 = 10
 	cellW := (localBounds.W - 20) / 7
-	for c, wd := range loc.Weekdays {
+	for c, wd := range loc.weekdays {
 		ww, wh := MeasureText(font, wd)
 		wCol := palette.placeholder
 		switch c {
@@ -891,7 +891,7 @@ func (w *QDateTimeEdit) DrawPopup(renderer *sdl.Renderer, localBounds QRect) {
 	}
 
 	drawSoftRoundedRect(renderer, nowRect, nFill, palette.border)
-	nowLabel := loc.NowText
+	nowLabel := loc.nowText
 	if nowLabel == "" {
 		nowLabel = "Now"
 	}

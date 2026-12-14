@@ -267,3 +267,10 @@ func (p *QProgressBar) Draw(renderer *sdl.Renderer) {
 
 	restoreClip(renderer, prevClip)
 }
+
+func (p *QProgressBar) SizeHint() (float32, float32) {
+	if p.Orientation == QDirectionVertical {
+		return 24, 140
+	}
+	return 160, 24
+}

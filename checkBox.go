@@ -4,15 +4,15 @@ import "github.com/Zyko0/go-sdl3/sdl"
 
 type QCheckBox struct {
 	QBaseWidget
-	Text    string
-	Checked bool
-	Enabled bool
+	text    string
+	checked bool
+	enabled bool
 
 	hovered bool
 	pressed bool
 	focused bool
 
-	Tristate   bool
+	tristate   bool
 	checkState int
 
 	Toggled QSignal[bool]
@@ -21,23 +21,23 @@ type QCheckBox struct {
 
 func NewQCheckBox(text string) *QCheckBox {
 	return &QCheckBox{
-		Text:    text,
-		Enabled: true,
+		text:    text,
+		enabled: true,
 	}
 }
 
-func (c *QCheckBox) SetText(text string)     { c.Text = text }
-func (c *QCheckBox) IsChecked() bool         { return c.Checked }
-func (c *QCheckBox) SetTristate(enable bool) { c.Tristate = enable }
+func (c *QCheckBox) SetText(text string)     { c.text = text }
+func (c *QCheckBox) IsChecked() bool         { return c.checked }
+func (c *QCheckBox) SetTristate(enable bool) { c.tristate = enable }
 func (c *QCheckBox) CheckState() int         { return c.checkState }
 
 func (c *QCheckBox) SetCheckState(state int) {
 	c.checkState = clampInt(state, 0, 2)
-	c.Checked = c.checkState == 2
+	c.checked = c.checkState == 2
 }
 
 func (b *QCheckBox) SetEnabled(enabled bool) {
-	b.Enabled = enabled
+	b.enabled = enabled
 	if !enabled {
 		b.hovered = false
 		b.pressed = false
@@ -46,20 +46,20 @@ func (b *QCheckBox) SetEnabled(enabled bool) {
 }
 
 func (b *QCheckBox) SetChecked(checked bool) {
-	if b.Checked == checked {
+	if b.checked == checked {
 		return
 	}
-	b.Checked = checked
+	b.checked = checked
 	b.Toggled.Emit(checked)
 }
 
 func (b *QCheckBox) toggle() {
-	b.SetChecked(!b.Checked)
-	b.Clicked.Emit(b.Checked)
+	b.SetChecked(!b.checked)
+	b.Clicked.Emit(b.checked)
 }
 
 func (b *QCheckBox) HandleEvent(event *sdl.Event) bool {
-	if !b.Enabled {
+	if !b.enabled {
 		return false
 	}
 
@@ -121,7 +121,7 @@ func (b *QCheckBox) Draw(renderer *sdl.Renderer) {
 	boxY := bounds.Y + (bounds.H-boxSize)/2
 	boxRect := sdl.FRect{X: boxX, Y: boxY, W: boxSize, H: boxSize}
 
-	if b.Enabled && (b.hovered || b.focused) {
+	if b.enabled && (b.hovered || b.focused) {
 		prevMode, _ := renderer.DrawBlendMode()
 		renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND)
 		ringColor := palette.accent
@@ -133,10 +133,10 @@ func (b *QCheckBox) Draw(renderer *sdl.Renderer) {
 
 	boxColor := palette.surface
 	borderColor := palette.buttonBorder
-	if !b.Enabled {
+	if !b.enabled {
 		boxColor = palette.disabledSurface
 		borderColor = palette.border
-	} else if b.Checked {
+	} else if b.checked {
 		boxColor = palette.accent
 		borderColor = palette.accent
 		if b.pressed {
@@ -153,15 +153,15 @@ func (b *QCheckBox) Draw(renderer *sdl.Renderer) {
 
 	drawSoftRoundedRect(renderer, boxRect, boxColor, borderColor)
 
-	if b.Enabled && !b.Checked && !b.pressed && boxSize >= 10 {
+	if b.enabled && !b.checked && !b.pressed && boxSize >= 10 {
 		hl := palette.buttonHighlight
 		renderer.SetDrawColor(hl.R, hl.G, hl.B, hl.A)
 		renderer.RenderLine(boxX+2, boxY+1, boxX+boxSize-3, boxY+1)
 	}
 
-	if b.Checked {
+	if b.checked {
 		checkColor := sdl.Color{R: 255, G: 255, B: 255, A: 255}
-		if !b.Enabled {
+		if !b.enabled {
 			checkColor = palette.disabledText
 		}
 		renderer.SetDrawColor(checkColor.R, checkColor.G, checkColor.B, checkColor.A)
@@ -177,7 +177,7 @@ func (b *QCheckBox) Draw(renderer *sdl.Renderer) {
 		}
 	}
 
-	if b.Text == "" {
+	if b.text == "" {
 		return
 	}
 	font := b.ResolveFont()
@@ -190,12 +190,12 @@ func (b *QCheckBox) Draw(renderer *sdl.Renderer) {
 	if textW <= 0 {
 		return
 	}
-	displayText := ElideTextTTF(font, b.Text, textW)
+	displayText := ElideTextTTF(font, b.text, textW)
 	_, textH := MeasureText(font, displayText)
 	textY := bounds.Y + (bounds.H-textH)/2
 
 	textColor := palette.text
-	if !b.Enabled {
+	if !b.enabled {
 		textColor = palette.disabledText
 	} else if b.hovered {
 		textColor = palette.text
@@ -221,7 +221,7 @@ func (c *QCheckBox) SizeHint() (float32, float32) {
 	tw := float32(80)
 	if font != nil {
 		h = max(float32(font.Height())+10, 26)
-		tw, _ = MeasureText(font, c.Text)
+		tw, _ = MeasureText(font, c.text)
 	}
 	return 18 + 8 + tw + 12, h
 }

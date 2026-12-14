@@ -590,3 +590,5 @@ func (w *QTabWidget) updatePageBounds() {
 		page.widget.SetBounds(pageBounds)
 	}
 }
+
+func (tw *QTabWidget) SizeHint() (float32, float32) { return 280, 200 }

@@ -247,3 +247,11 @@ func (b *QCommandLinkButton) Draw(renderer *sdl.Renderer) {
 
 	restoreClip(renderer, prevClip)
 }
+
+func (b *QCommandLinkButton) SizeHint() (float32, float32) {
+	h := float32(44)
+	if b.Description != "" {
+		h = 64
+	}
+	return 240, h
+}

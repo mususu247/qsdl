@@ -271,7 +271,6 @@ func (c *QComboBox) Draw(renderer *sdl.Renderer) {
 		renderer.RenderLine(bounds.X+2, bounds.Y+1, bounds.X+bounds.W-3, bounds.Y+1)
 	}
 
-	// 右端ドロップダウン矢印
 	const arrowAreaW float32 = 26
 	arrowCol := palette.text
 	if !c.Enabled {
@@ -287,7 +286,6 @@ func (c *QComboBox) Draw(renderer *sdl.Renderer) {
 	renderer.RenderLine(cx, cy+2, cx+4, cy-2)
 	renderer.RenderLine(cx, cy+3, cx+4, cy-1)
 
-	// テキストまたはプレースホルダー描画
 	if font := c.ResolveFont(); font != nil {
 		const padX float32 = 10
 		availW := max(bounds.W-padX-arrowAreaW, 0)

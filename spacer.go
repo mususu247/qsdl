@@ -9,6 +9,9 @@ type QSizePolicy int
 const (
 	QSizePolicyFixed QSizePolicy = iota
 	QSizePolicyExpanding
+	QSizePolicyPreferred
+	QSizePolicyMinimum
+	QSizePolicyMaximum
 )
 
 type QSpacerItem struct {
@@ -23,12 +26,6 @@ type QWidgetSizePolicy struct {
 	Horizontal QSizePolicy
 	Vertical   QSizePolicy
 }
-
-const (
-	QSizePolicyPreferred QSizePolicy = iota + 2
-	QSizePolicyMinimum
-	QSizePolicyMaximum
-)
 
 func NewQSizePolicy(horizontal, vertical QSizePolicy) QWidgetSizePolicy {
 	return QWidgetSizePolicy{

@@ -28,6 +28,7 @@ type QWidget interface {
 }
 
 type QBaseWidget struct {
+	objectName         string
 	bounds             QRect
 	children           []QWidget
 	fixedWidth         float32
@@ -40,7 +41,6 @@ type QBaseWidget struct {
 	contextMenu        *QMenu
 	sizePolicy         QWidgetSizePolicy
 	hasSizePolicy      bool
-	objectName         string
 	visible            bool
 	hidden             bool
 	toolTip            string

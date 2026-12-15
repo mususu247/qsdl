@@ -7,14 +7,15 @@ import (
 )
 
 type QAction struct {
-	Text      string
-	Shortcut  string
-	Enabled   bool
-	Visible   bool
-	Checkable bool
-	Checked   bool
-	separator bool
-	subMenu   *QMenu
+	objectName string
+	Text       string
+	Shortcut   string
+	Enabled    bool
+	Visible    bool
+	Checkable  bool
+	Checked    bool
+	separator  bool
+	subMenu    *QMenu
 
 	Triggered QSignal[bool]
 	Toggled   QSignal[bool]
@@ -28,6 +29,8 @@ func NewQAction(text string) *QAction {
 	}
 }
 
+func (a *QAction) SetObjectName(name string)   { a.objectName = name }
+func (a *QAction) ObjectName() string          { return a.objectName }
 func (a *QAction) SetText(text string)         { a.Text = text }
 func (a *QAction) SetShortcut(shortcut string) { a.Shortcut = shortcut }
 func (a *QAction) SetEnabled(enabled bool)     { a.Enabled = enabled }
